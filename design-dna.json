@@ -1,0 +1,101 @@
+{
+  "version": "0.1",
+  "style": "Material You / soft tonal minimalism / selective Bento",
+  "themes": {
+    "emerald": {
+      "primary": "#124D2E",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#DDFCE6",
+      "onPrimaryContainer": "#124D2E",
+      "surface": "#FFFFFF",
+      "background": "#F6F8F5",
+      "onSurface": "#161C18",
+      "onSurfaceVariant": "#42564A",
+      "outline": "#68796E"
+    },
+    "lavender": {
+      "primary": "#432077",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#ECE6FA",
+      "onPrimaryContainer": "#432077",
+      "surface": "#FFFFFF",
+      "background": "#F4F0FC",
+      "onSurface": "#1D1924",
+      "onSurfaceVariant": "#51485E",
+      "outline": "#766A85"
+    },
+    "ocean": {
+      "primary": "#173B80",
+      "onPrimary": "#FFFFFF",
+      "primaryContainer": "#DFEDFE",
+      "onPrimaryContainer": "#173B80",
+      "surface": "#FFFFFF",
+      "background": "#EFF7FE",
+      "onSurface": "#181C24",
+      "onSurfaceVariant": "#445269",
+      "outline": "#66758A"
+    },
+    "dark": {
+      "primary": "#A9DAB6",
+      "onPrimary": "#123C22",
+      "primaryContainer": "#244C33",
+      "onPrimaryContainer": "#DDFCE6",
+      "surface": "#1D2620",
+      "background": "#121914",
+      "onSurface": "#E2EBE4",
+      "onSurfaceVariant": "#BAC9BE",
+      "outline": "#8B9D90"
+    }
+  },
+  "semantic": {
+    "error": "#A51D2D",
+    "warning": "#805000",
+    "success": "#215E38",
+    "darkError": "#FFB4AB",
+    "darkWarning": "#FFD18A",
+    "darkSuccess": "#A9DAB6"
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48
+  ],
+  "radius": {
+    "input": 8,
+    "card": 16,
+    "dialog": 24
+  },
+  "motion_ms": {
+    "hover": 120,
+    "focus": 150,
+    "panel": 200
+  },
+  "layout": {
+    "dashboard_columns": [
+      4,
+      8,
+      12
+    ],
+    "sidebar": 220,
+    "compact_sidebar": 64
+  },
+  "prohibited": [
+    "fake data",
+    "AI jargon",
+    "gradient decoration",
+    "oversized controls",
+    "hardcoded component colors"
+  ],
+  "qa": [
+    "AA contrast",
+    "keyboard",
+    "Narrator",
+    "DPI",
+    "real states",
+    "visual regression"
+  ]
+}
