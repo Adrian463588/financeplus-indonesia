@@ -422,3 +422,107 @@ fn t09_t10_t11_encryption_backup_csv_safety_and_malformed_fplus() {
         finance_core::crypto::encrypt_passphrase_envelope(b"FPLUS1", "pass", &bad_zip).unwrap();
     assert!(inspect_and_verify_fplus(&bad_env, "pass", None).is_err());
 }
+
+#[test]
+fn t07_device_signing_secret_wrapped_at_rest_and_migrated() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = MobileStore::open(dir.path(), "wrap-ws", test_key(7)).unwrap();
+    let (dev_id, sec_hex, pub_hex) = store.device_identity().unwrap();
+    assert_eq!(sec_hex.len(), 64);
+
+    // Direct SQLite inspection must NOT expose raw plaintext hex secret
+    let db_path = store.data_dir().join("ledger.sqlite");
+    let raw_conn = rusqlite::Connection::open(&db_path).unwrap();
+    let stored_secret: String = raw_conn
+        .query_row(
+            "SELECT signing_secret_hex FROM device_identity WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(
+        stored_secret.starts_with("enc:"),
+        "signing_secret_hex must be encrypted at rest, got: {stored_secret}"
+    );
+    assert_ne!(stored_secret, sec_hex);
+
+    // Signed .fplus package built from decrypted device_identity verifies cleanly
+    let pkg = build_signed_fplus_package(
+        &PackageDraft {
+            kind: PackageKind::PersonalLedger,
+            workspace_id: "wrap-ws".into(),
+            entity_id: None,
+            device_id: dev_id.clone(),
+            signing_secret_hex: sec_hex,
+            events: vec![],
+            evidence_blobs: BTreeMap::new(),
+            reference: None,
+            snapshot: None,
+            acks: None,
+        },
+        "wrap-pass-123",
+    )
+    .unwrap();
+    assert!(inspect_and_verify_fplus(&pkg, "wrap-pass-123", Some(&pub_hex)).is_ok());
+
+    // Wrong master_key cannot unwrap device signing key
+    drop(store);
+    let wrong_store = MobileStore::open(dir.path(), "wrap-ws", test_key(99)).unwrap();
+    assert!(wrong_store.device_identity().is_err());
+    drop(wrong_store);
+
+    // Legacy plaintext migration on MobileStore::open
+    let (legacy_sec, legacy_pub) = finance_core::crypto::generate_signing_keypair();
+    raw_conn
+        .execute(
+            "UPDATE device_identity SET signing_secret_hex=?1, signing_pubkey_hex=?2 WHERE id=1",
+            rusqlite::params![legacy_sec, legacy_pub],
+        )
+        .unwrap();
+    drop(raw_conn);
+
+    let mut migrated_store = MobileStore::open(dir.path(), "wrap-ws", test_key(7)).unwrap();
+    let (m_dev, m_sec, m_pub) = migrated_store.device_identity().unwrap();
+    assert_eq!(m_dev, dev_id);
+    assert_eq!(m_sec, legacy_sec);
+    assert_eq!(m_pub, legacy_pub);
+
+    let verify_conn = rusqlite::Connection::open(&db_path).unwrap();
+    let migrated_raw: String = verify_conn
+        .query_row(
+            "SELECT signing_secret_hex FROM device_identity WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(migrated_raw.starts_with("enc:"));
+
+    // Cross-device backup & restore re-wraps device signing secret under new master key
+    migrated_store
+        .create_workspace(
+            "wrap-ws",
+            "Ruang Uji",
+            WorkspaceMode::Personal,
+            "IDR",
+            "Asia/Jakarta",
+            None,
+        )
+        .unwrap();
+    let bak_path = dir.path().join("cross_device.fplusbak");
+    migrated_store
+        .export_encrypted_backup("wrap-ws", "strong-bak-pass", &bak_path)
+        .unwrap();
+    let restore_dir = tempfile::tempdir().unwrap();
+    let (restored, ws_id) = MobileStore::restore_encrypted_backup(
+        restore_dir.path(),
+        "strong-bak-pass",
+        &bak_path,
+        test_key(10),
+    )
+    .unwrap();
+    assert_eq!(ws_id, "wrap-ws");
+    let (r_dev, r_sec, r_pub) = restored.device_identity().unwrap();
+    assert_eq!(r_dev, dev_id);
+    assert_eq!(r_sec, legacy_sec);
+    assert_eq!(r_pub, legacy_pub);
+}
