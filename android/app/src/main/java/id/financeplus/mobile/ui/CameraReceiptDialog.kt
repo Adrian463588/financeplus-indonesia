@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -104,7 +105,7 @@ fun CameraReceiptDialog(
                         },
                     )
                 },
-                modifier = Modifier.height(AppSpacing.minTouchTarget),
+                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Ambil Foto") }
         },
         dismissButton = {

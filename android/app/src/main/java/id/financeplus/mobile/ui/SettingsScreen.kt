@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +68,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Pengaturan", style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = onBack, modifier = Modifier.height(AppSpacing.minTouchTarget)) {
+            OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
                 Text("Tutup")
             }
         }
@@ -79,7 +80,7 @@ fun SettingsScreen(
                     selected = state.prefs.palette == pal,
                     onClick = { onSelectPalette(pal) },
                     label = { Text(pal.label) },
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 )
             }
         }
@@ -89,7 +90,7 @@ fun SettingsScreen(
                     selected = state.prefs.themeMode == tm,
                     onClick = { onSelectThemeMode(tm) },
                     label = { Text(tm.label) },
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 )
             }
         }
@@ -122,14 +123,14 @@ fun SettingsScreen(
             OutlinedButton(
                 onClick = { if (!isCurrent) onSwitchWorkspace(wsId) },
                 enabled = !isCurrent,
-                modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
             ) {
                 Text(if (isCurrent) "Aktif: $wsId" else "Buka: $wsId")
             }
         }
         Button(
             onClick = onNewWorkspace,
-            modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+            modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) { Text("Tambah Ruang Kerja Baru") }
 
         HorizontalDivider()
@@ -145,12 +146,12 @@ fun SettingsScreen(
             Button(
                 onClick = { onExportBackup(backupPass) },
                 enabled = backupPass.length >= 6 && !state.isBusy,
-                modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Buat Cadangan") }
             OutlinedButton(
                 onClick = { onRestoreBackup(backupPass) },
                 enabled = backupPass.length >= 6 && !state.isBusy,
-                modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Pulihkan") }
         }
 
@@ -158,7 +159,7 @@ fun SettingsScreen(
         OutlinedButton(
             onClick = { showDeleteConfirm = true },
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+            modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) { Text("Hapus Data Ruang Kerja Aktif") }
 
         Text(

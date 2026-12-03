@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
@@ -94,6 +98,8 @@ fun QuickEntrySheet(
     var ocrDate by rememberSaveable { mutableStateOf("") }
     var ocrTotal by rememberSaveable { mutableStateOf("") }
     var ocrConfirmed by rememberSaveable { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(state.pendingOcr) {
         val pending = state.pendingOcr ?: return@LaunchedEffect
@@ -139,7 +145,7 @@ fun QuickEntrySheet(
                             }
                         },
                         label = { Text(label) },
-                        modifier = Modifier.height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     )
                 }
             }
@@ -167,7 +173,7 @@ fun QuickEntrySheet(
                         selected = walletCode == w.code,
                         onClick = { walletCode = w.code },
                         label = { Text(w.name) },
-                        modifier = Modifier.height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     )
                 }
             }
@@ -187,7 +193,7 @@ fun QuickEntrySheet(
                             selected = targetCode == t.code,
                             onClick = { targetCode = t.code },
                             label = { Text(t.name) },
-                            modifier = Modifier.height(AppSpacing.minTouchTarget),
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                         )
                     }
                 }
@@ -216,7 +222,7 @@ fun QuickEntrySheet(
                             selected = categoryCode == c.code,
                             onClick = { categoryCode = c.code },
                             label = { Text(c.name) },
-                            modifier = Modifier.height(AppSpacing.minTouchTarget),
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                         )
                     }
                 }
@@ -255,6 +261,13 @@ fun QuickEntrySheet(
                 value = note,
                 onValueChange = { note = it },
                 label = { Text("Keterangan") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    },
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -322,7 +335,7 @@ fun QuickEntrySheet(
                                     }
                                 },
                                 enabled = ocrVendor.isNotBlank() && (ocrTotal.toLongOrNull() ?: 0L) > 0L,
-                                modifier = Modifier.height(AppSpacing.minTouchTarget),
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                             ) {
                                 Text(if (ocrConfirmed) "Bukti Dikonfirmasi" else "Konfirmasi & Salin ke Form")
                             }
@@ -352,7 +365,7 @@ fun QuickEntrySheet(
             ) {
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                 ) { Text("Batal") }
                 Button(
                     onClick = {
@@ -369,7 +382,7 @@ fun QuickEntrySheet(
                         )
                     },
                     enabled = isValid,
-                    modifier = Modifier.weight(2f).height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(2f).heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Text(if (state.isBusy) "Menyimpan…" else "Simpan Transaksi")
                 }

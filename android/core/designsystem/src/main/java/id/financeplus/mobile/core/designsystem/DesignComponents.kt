@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -191,7 +192,7 @@ fun EmptyStateCard(
                 Spacer(modifier = Modifier.height(AppSpacing.xs))
                 Button(
                     onClick = onAction,
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Text(actionLabel)
                 }
@@ -233,7 +234,7 @@ fun ErrorBanner(
                 Spacer(modifier = Modifier.width(AppSpacing.sm))
                 OutlinedButton(
                     onClick = onRetry,
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Text("Coba lagi")
                 }

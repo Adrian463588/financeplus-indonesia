@@ -135,7 +135,7 @@ fun BusinessHomeScreen(
                             selected = state.selectedBranchId == b.id,
                             onClick = { onSelectBranch(b.id) },
                             label = { Text("${b.id} • ${b.name}") },
-                            modifier = Modifier.height(AppSpacing.minTouchTarget),
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                         )
                     }
                 }
@@ -210,7 +210,7 @@ fun BusinessHomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                 Button(
                     onClick = onOpenCapture,
-                    modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
                 ) { Text("Catat Biaya / Reimbursement / Faktur Draf") }
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     OutlinedButton(
@@ -342,12 +342,12 @@ fun BusinessDocumentsScreen(
         item {
             Text("Brankas Bukti Terenkripsi", style = MaterialTheme.typography.titleLarge)
             Row(modifier = Modifier.padding(top = AppSpacing.sm), horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Button(onClick = onCaptureCamera, modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget)) {
+                Button(onClick = onCaptureCamera, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Kamera")
                 }
-                OutlinedButton(onClick = onPickPhoto, modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget)) {
+                OutlinedButton(onClick = onPickPhoto, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Pilih Berkas")
@@ -417,7 +417,7 @@ fun TransferDataScreen(
         Button(
             onClick = { onExportFplus(passphrase) },
             enabled = passphrase.length >= 6 && !state.isBusy,
-            modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+            modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) {
             Icon(Icons.Outlined.Download, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -427,7 +427,7 @@ fun TransferDataScreen(
         OutlinedButton(
             onClick = { onImportFplus(passphrase) },
             enabled = passphrase.length >= 6 && !state.isBusy,
-            modifier = Modifier.fillMaxWidth().height(AppSpacing.minTouchTarget),
+            modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) {
             Icon(Icons.Outlined.UploadFile, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -437,10 +437,10 @@ fun TransferDataScreen(
         HorizontalDivider()
         Text("Ekspor Sekunder (Baca Manusia / Mapping)", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-            OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget)) {
+            OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
                 Text("Ekspor CSV")
             }
-            OutlinedButton(onClick = onExportPdf, enabled = state.report != null, modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget)) {
+            OutlinedButton(onClick = onExportPdf, enabled = state.report != null, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
                 Text("Ekspor PDF")
             }
         }
@@ -505,14 +505,14 @@ fun BusinessCaptureSheet(
             OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Keterangan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
             Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget)) { Text("Batal") }
+                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) { Text("Batal") }
                 Button(
                     onClick = {
                         val acc = if (kind == FfiCaptureKind.REVENUE || kind == FfiCaptureKind.INVOICE_DRAFT) "4100" else "6100"
                         onSubmit(kind, costCenter, counterparty, dateText, amountText.toLongOrNull() ?: 0L, acc, "1110", note)
                     },
                     enabled = (amountText.toLongOrNull() ?: 0L) > 0L && note.isNotBlank(),
-                    modifier = Modifier.weight(2f).height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(2f).heightIn(min = AppSpacing.minTouchTarget),
                 ) { Text("Simpan Draf Capture") }
             }
             Spacer(Modifier.height(16.dp))

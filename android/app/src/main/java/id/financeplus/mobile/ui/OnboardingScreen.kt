@@ -2,15 +2,17 @@ package id.financeplus.mobile.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
@@ -41,6 +46,7 @@ import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.ErrorBanner
 import id.financeplus.mobile.core.designsystem.StatusPill
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     isBusy: Boolean,
@@ -54,6 +60,8 @@ fun OnboardingScreen(
     var workspaceName by rememberSaveable { mutableStateOf("") }
     var walletName by rememberSaveable { mutableStateOf("Rekening Utama") }
     var openingBalanceText by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -90,9 +98,10 @@ fun OnboardingScreen(
                 ErrorBanner(message = errorMessage)
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
                 FilterChip(
                     selected = selectedMode == FfiWorkspaceMode.PERSONAL,
@@ -101,9 +110,7 @@ fun OnboardingScreen(
                     leadingIcon = {
                         Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null)
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 )
                 FilterChip(
                     selected = selectedMode == FfiWorkspaceMode.BUSINESS,
@@ -112,9 +119,7 @@ fun OnboardingScreen(
                     leadingIcon = {
                         Icon(Icons.Outlined.Business, contentDescription = null)
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 )
             }
 
@@ -150,7 +155,13 @@ fun OnboardingScreen(
                         openingBalanceText = input.filter { it.isDigit() }
                     },
                     label = { Text("Saldo awal (Rp, opsional)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        },
+                    ),
                     singleLine = true,
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
@@ -165,6 +176,8 @@ fun OnboardingScreen(
 
             Button(
                 onClick = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
                     val opening = openingBalanceText.toLongOrNull() ?: 0L
                     val defaultName = if (selectedMode == FfiWorkspaceMode.PERSONAL) {
                         "Keuangan Pribadi"
@@ -181,7 +194,7 @@ fun OnboardingScreen(
                 enabled = !isBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(AppSpacing.minTouchTarget),
+                    .heightIn(min = AppSpacing.minTouchTarget),
             ) {
                 Text(if (isBusy) "Menyiapkan…" else "Buat Ruang Kerja")
             }
@@ -191,7 +204,7 @@ fun OnboardingScreen(
                 enabled = !isBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(AppSpacing.minTouchTarget),
+                    .heightIn(min = AppSpacing.minTouchTarget),
             ) {
                 Icon(Icons.Outlined.UploadFile, contentDescription = null)
                 Spacer(modifier = Modifier.padding(4.dp))
@@ -203,7 +216,7 @@ fun OnboardingScreen(
                     onClick = onCancel,
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .height(AppSpacing.minTouchTarget),
+                        .heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Text("Kembali ke ruang kerja aktif")
                 }

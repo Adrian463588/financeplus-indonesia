@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +41,7 @@ class FinancePlusComposeTest {
         // 1. Personal onboarding if fresh install or switched from Business
         if (composeRule.onAllNodesWithText("Mulai Pembukuan Anda").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText("Saldo awal (Rp, opsional)").performScrollTo().performTextInput("1000000")
+            composeRule.onNodeWithText("Saldo awal (Rp, opsional)").performImeAction()
             composeRule.onNodeWithText("Buat Ruang Kerja").performScrollTo().performClick()
         }
 
@@ -55,6 +57,7 @@ class FinancePlusComposeTest {
         }
         composeRule.onNodeWithText("Nominal (Rp)").performScrollTo().performTextInput("50000")
         composeRule.onNodeWithText("Keterangan").performScrollTo().performTextInput("Makan siang uji")
+        composeRule.onNodeWithText("Keterangan").performImeAction()
         composeRule.onNodeWithText("Simpan Transaksi").performScrollTo().performClick()
 
         // 3. Verify transaction, budget, and report tabs

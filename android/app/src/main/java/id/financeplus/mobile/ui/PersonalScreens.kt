@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -149,7 +150,7 @@ fun PersonalHomeScreen(
                         selected = state.reportPeriodKind == kind,
                         onClick = { onSelectPeriod(kind) },
                         label = { Text(label) },
-                        modifier = Modifier.height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     )
                 }
             }
@@ -304,7 +305,7 @@ fun PersonalHomeScreen(
                 if (state.journals.isNotEmpty()) {
                     TextButton(
                         onClick = onOpenTransactions,
-                        modifier = Modifier.height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     ) {
                         Text("Lihat semua")
                     }
@@ -562,7 +563,7 @@ fun BudgetAndGoalsScreen(
                 Text("Anggaran Bulanan", style = MaterialTheme.typography.titleLarge)
                 OutlinedButton(
                     onClick = { showBudgetDialog = true },
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
@@ -627,7 +628,7 @@ fun BudgetAndGoalsScreen(
                 Text("Target Tabungan", style = MaterialTheme.typography.titleLarge)
                 OutlinedButton(
                     onClick = { showGoalDialog = true },
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Icon(Icons.Outlined.Savings, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
@@ -672,7 +673,7 @@ fun BudgetAndGoalsScreen(
                 Text("Pengingat Tagihan", style = MaterialTheme.typography.titleLarge)
                 OutlinedButton(
                     onClick = { showReminderDialog = true },
-                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Icon(Icons.Outlined.NotificationsNone, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
@@ -853,7 +854,7 @@ fun ReportsScreen(
                         selected = state.reportPeriodKind == k,
                         onClick = { onSelectPeriod(k) },
                         label = { Text(label) },
-                        modifier = Modifier.height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     )
                 }
             }
@@ -939,22 +940,22 @@ fun ReportsScreen(
                     Button(
                         onClick = onExportPdf,
                         enabled = rep != null,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("Ekspor PDF") }
                     OutlinedButton(
                         onClick = onExportReportCsv,
                         enabled = rep != null,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("CSV Ringkas") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     OutlinedButton(
                         onClick = onExportLedgerCsv,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("CSV Posting") }
                     OutlinedButton(
                         onClick = onExportFplus,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("Ekspor .fplus") }
                 }
             }
@@ -984,10 +985,10 @@ fun WalletsScreen(
         ) {
             Text("Dompet & Rekening", style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                OutlinedButton(onClick = onBack, modifier = Modifier.height(AppSpacing.minTouchTarget)) {
+                OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
                     Text("Tutup")
                 }
-                Button(onClick = { showAdd = true }, modifier = Modifier.height(AppSpacing.minTouchTarget)) {
+                Button(onClick = { showAdd = true }, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
                     Text("Tambah")
                 }
             }
