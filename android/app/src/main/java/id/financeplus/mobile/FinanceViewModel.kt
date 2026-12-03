@@ -108,7 +108,7 @@ class FinanceViewModel(
                 }
                 prefsRepo.setActiveWorkspace(ws.id, if (mode == FfiWorkspaceMode.PERSONAL) "personal" else "business")
                 loadWorkspaceData(ws.id)
-                _uiState.update { it.copy(needsOnboarding = false, statusBanner = "Workspace siap digunakan offline") }
+                _uiState.update { it.copy(needsOnboarding = false) }
             }
         }
     }

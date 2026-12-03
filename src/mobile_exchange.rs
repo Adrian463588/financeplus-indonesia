@@ -21,6 +21,57 @@ pub struct DesktopExchangeIdentity {
     pub signing_pubkey_hex: String,
 }
 
+#[derive(Clone, Debug)]
+pub struct DesktopFplusPreview {
+    pub package_id: String,
+    pub workspace_id: String,
+    pub entity_id: Option<String>,
+    pub event_count: usize,
+    pub summary_lines: Vec<String>,
+    pub raw_bytes: Vec<u8>,
+    pub passphrase: String,
+}
+
+pub fn preview_fplus_for_desktop(
+    fplus_bytes: Vec<u8>,
+    passphrase: &str,
+) -> Result<DesktopFplusPreview> {
+    let unpacked = inspect_and_verify_fplus(&fplus_bytes, passphrase, None)
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let summary_lines = unpacked
+        .events
+        .iter()
+        .take(15)
+        .map(|ev| match &ev.payload {
+            EventPayload::BusinessCapture { capture } => format!(
+                "{} | {} | {} | Rp{}",
+                capture.local_date, capture.branch_id, capture.note, capture.amount_minor
+            ),
+            EventPayload::PersonalJournal { journal } => format!(
+                "{} | {} | Rp{}",
+                journal.local_date, journal.note, journal.total_minor
+            ),
+            EventPayload::PosCashCount { pos } => format!(
+                "{} | POS {} | Selisih Rp{}",
+                pos.local_date, pos.branch_id, pos.variance_minor
+            ),
+            EventPayload::StockOpname { item } => format!(
+                "{} | {} {} ({} milli)",
+                item.local_date, item.sku, item.item_name, item.counted_qty_milli
+            ),
+        })
+        .collect();
+    Ok(DesktopFplusPreview {
+        package_id: unpacked.manifest.package_id,
+        workspace_id: unpacked.manifest.workspace_id,
+        entity_id: unpacked.manifest.entity_id,
+        event_count: unpacked.events.len(),
+        summary_lines,
+        raw_bytes: fplus_bytes,
+        passphrase: passphrase.into(),
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DesktopImportReport {
     pub package_id: String,

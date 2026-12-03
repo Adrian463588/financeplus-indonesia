@@ -6,6 +6,10 @@ use chrono::{Datelike, Local};
 use financeplus::{
     documents::{Document, DocumentSummary, Ingested, Review, Suggested},
     ledger::{Account, AuditEvent, Draft, Journal, Ledger, Line, Period, Report},
+    mobile_exchange::{
+        DesktopFplusPreview, export_reference_fplus, import_fplus_and_approve,
+        preview_fplus_for_desktop,
+    },
     reporting,
 };
 use iced::{Size, Subscription, Task, Theme, keyboard, window};
@@ -101,6 +105,13 @@ pub enum Message {
     ConfirmClose,
     SubmitClose,
     SetDark(bool),
+    MobileWorkspaceId(String),
+    MobileEntityId(String),
+    MobilePassphrase(String),
+    ExportMobileReference,
+    ImportMobileFplus,
+    ApproveMobileFplus,
+    CancelMobileFplus,
     CaptureNext(Page),
     Captured(Page, Option<window::Screenshot>),
 }
@@ -111,6 +122,9 @@ pub enum FileAction {
     Backup,
     Restore,
     Original(i64),
+    MobileReference,
+    MobileImport,
+    MobileAckExport,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -224,6 +238,10 @@ pub struct App {
     reverse_date: String,
     reverse_reason: String,
     confirm_reverse: bool,
+    mobile_workspace_id: String,
+    mobile_entity_id: String,
+    mobile_passphrase: String,
+    mobile_preview: Option<DesktopFplusPreview>,
     capture: Option<PathBuf>,
 }
 
@@ -300,6 +318,10 @@ impl App {
             reverse_date: today(),
             reverse_reason: String::new(),
             confirm_reverse: false,
+            mobile_workspace_id: "biz-demo".into(),
+            mobile_entity_id: "ENT-CONTOH".into(),
+            mobile_passphrase: String::new(),
+            mobile_preview: None,
             capture,
         };
         if app.ledger.is_some() {
@@ -702,7 +724,95 @@ impl App {
                         target.display()
                     ));
                 }
+                FileAction::MobileReference => {
+                    let bytes = export_reference_fplus(
+                        self.read()?,
+                        self.mobile_workspace_id.trim(),
+                        self.mobile_entity_id.trim(),
+                        &self.mobile_passphrase,
+                    )?;
+                    std::fs::write(&path, bytes)?;
+                    self.success("Paket referensi & snapshot .fplus diekspor.");
+                }
+                FileAction::MobileImport => {
+                    let bytes = std::fs::read(&path)?;
+                    let preview = preview_fplus_for_desktop(bytes, &self.mobile_passphrase)?;
+                    self.mobile_workspace_id = preview.workspace_id.clone();
+                    if let Some(ref eid) = preview.entity_id {
+                        self.mobile_entity_id = eid.clone();
+                    }
+                    self.mobile_preview = Some(preview);
+                    self.success("Paket .fplus terverifikasi. Tinjau sebelum menyetujui posting.");
+                }
+                FileAction::MobileAckExport => {
+                    let preview = self
+                        .mobile_preview
+                        .take()
+                        .context("Tidak ada paket .fplus yang ditinjau")?;
+                    let report = import_fplus_and_approve(
+                        self.backend()?,
+                        &preview.workspace_id,
+                        preview.entity_id.as_deref(),
+                        &preview.raw_bytes,
+                        &preview.passphrase,
+                        true,
+                    )?;
+                    std::fs::write(&path, report.ack_package_bytes)?;
+                    self.refresh()?;
+                    self.success(format!(
+                        "Impor selesai ({} diposting, {} duplikat, {} ditolak) dan ACK .fplus disimpan.",
+                        report.posted_count, report.duplicate_count, report.rejected_count
+                    ));
+                }
             },
+            Message::MobileWorkspaceId(v) => self.mobile_workspace_id = v,
+            Message::MobileEntityId(v) => self.mobile_entity_id = v,
+            Message::MobilePassphrase(v) => self.mobile_passphrase = v,
+            Message::ExportMobileReference => {
+                ensure!(
+                    self.mobile_passphrase.chars().count() >= 6,
+                    "Isi kata sandi paket .fplus minimal 6 karakter"
+                );
+                ensure!(
+                    !self.mobile_workspace_id.trim().is_empty(),
+                    "Isi Workspace ID mobile"
+                );
+                return Ok(save(
+                    FileAction::MobileReference,
+                    "fplus",
+                    "referensi-financeplus.fplus",
+                ));
+            }
+            Message::ImportMobileFplus => {
+                ensure!(
+                    self.mobile_passphrase.chars().count() >= 6,
+                    "Isi kata sandi paket .fplus minimal 6 karakter"
+                );
+                return Ok(Task::perform(
+                    async {
+                        rfd::AsyncFileDialog::new()
+                            .add_filter("Paket FinancePlus Mobile", &["fplus"])
+                            .pick_file()
+                            .await
+                            .map(|file| file.path().to_owned())
+                    },
+                    |path| Message::PathChosen(FileAction::MobileImport, path),
+                ));
+            }
+            Message::ApproveMobileFplus => {
+                ensure!(
+                    self.mobile_preview.is_some(),
+                    "Pilih dan pratinjau paket .fplus terlebih dahulu"
+                );
+                return Ok(save(
+                    FileAction::MobileAckExport,
+                    "fplus",
+                    "ack-snapshot-financeplus.fplus",
+                ));
+            }
+            Message::CancelMobileFplus => {
+                self.mobile_preview = None;
+            }
             Message::Company(value) => self.company_edit = value,
             Message::SaveCompany => {
                 let name = self.company_edit.clone();

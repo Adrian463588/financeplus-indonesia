@@ -4,10 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -105,6 +108,7 @@ fun QuickEntrySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
@@ -258,7 +262,8 @@ fun QuickEntrySheet(
             Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                 OutlinedButton(
                     onClick = onCaptureCamera,
-                    modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -266,7 +271,8 @@ fun QuickEntrySheet(
                 }
                 OutlinedButton(
                     onClick = onPickPhoto,
-                    modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                     Spacer(Modifier.width(6.dp))

@@ -6,7 +6,9 @@ use finance_core::{
 use financeplus::{
     demo,
     ledger::Ledger,
-    mobile_exchange::{export_reference_fplus, import_fplus_and_approve},
+    mobile_exchange::{
+        export_reference_fplus, import_fplus_and_approve, preview_fplus_for_desktop,
+    },
 };
 
 #[test]
@@ -76,6 +78,12 @@ fn t07_t08_full_android_desktop_fplus_roundtrip_and_idempotent_replay() {
     // 4. Mobile exports .fplus capture package
     let capture_pkg =
         export_business_captures_fplus(&mut mobile, "biz-demo", "pair-pass-2026").unwrap();
+
+    // Verify desktop preview helper decodes & summarizes package safely before approval
+    let preview = preview_fplus_for_desktop(capture_pkg.clone(), "pair-pass-2026").unwrap();
+    assert_eq!(preview.workspace_id, "biz-demo");
+    assert_eq!(preview.event_count, 1);
+    assert!(preview.summary_lines[0].contains("Beli kertas kantor"));
 
     // 5. Desktop imports, approves, and posts to desktop ledger
     let initial_desktop_journals = desktop.journals().unwrap().len();

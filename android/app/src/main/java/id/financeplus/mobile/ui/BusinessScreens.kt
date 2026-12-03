@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,7 +86,12 @@ fun BusinessHomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AppSpacing.screen),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screen,
+            top = AppSpacing.screen,
+            end = AppSpacing.screen,
+            bottom = 96.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
         item {
@@ -208,7 +215,8 @@ fun BusinessHomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     OutlinedButton(
                         onClick = onOpenPosCount,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Icon(Icons.Outlined.PointOfSale, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -216,7 +224,8 @@ fun BusinessHomeScreen(
                     }
                     OutlinedButton(
                         onClick = onOpenStockOpname,
-                        modifier = Modifier.weight(1f).height(AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Icon(Icons.Outlined.Inventory2, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -225,7 +234,6 @@ fun BusinessHomeScreen(
                 }
             }
         }
-        item { Spacer(Modifier.height(72.dp)) }
     }
 }
 
@@ -249,7 +257,12 @@ fun BusinessActivityScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AppSpacing.screen),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screen,
+            top = AppSpacing.screen,
+            end = AppSpacing.screen,
+            bottom = 96.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
     ) {
         items(state.captures, key = { it.id }) { cap ->
@@ -307,7 +320,6 @@ fun BusinessActivityScreen(
                 }
             }
         }
-        item { Spacer(Modifier.height(72.dp)) }
     }
 }
 
@@ -319,7 +331,12 @@ fun BusinessDocumentsScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AppSpacing.screen),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screen,
+            top = AppSpacing.screen,
+            end = AppSpacing.screen,
+            bottom = 96.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
         item {
@@ -360,7 +377,6 @@ fun BusinessDocumentsScreen(
                 }
             }
         }
-        item { Spacer(Modifier.height(72.dp)) }
     }
 }
 
@@ -377,6 +393,7 @@ fun TransferDataScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(AppSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
@@ -458,6 +475,7 @@ fun BusinessCaptureSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(AppSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
@@ -524,17 +542,97 @@ fun PosCashCountDialog(
         onDismissRequest = onDismiss,
         title = { Text("Tutup Kasir & Hitung Kas POS") },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Tanggal") }, singleLine = true)
-                OutlinedTextField(value = opening, onValueChange = { opening = it.filter(Char::isDigit) }, label = { Text("Modal awal kasir (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = sales, onValueChange = { sales = it.filter(Char::isDigit) }, label = { Text("Penjualan tunai (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = refunds, onValueChange = { refunds = it.filter(Char::isDigit) }, label = { Text("Refund tunai (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = otherIn, onValueChange = { otherIn = it.filter(Char::isDigit) }, label = { Text("Kas masuk lain (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = otherOut, onValueChange = { otherOut = it.filter(Char::isDigit) }, label = { Text("Kas keluar lain (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = physical, onValueChange = { physical = it.filter(Char::isDigit) }, label = { Text("Hitungan fisik laci (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan shift") }, singleLine = true)
-                Text("Ekspektasi: ${formatIdrMinor(expected)}", style = MaterialTheme.typography.labelLarge)
-                Text("Selisih (Variance): ${formatIdrMinor(variance)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+            Column(
+                modifier = Modifier
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = { date = it },
+                    label = { Text("Tanggal") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    OutlinedTextField(
+                        value = opening,
+                        onValueChange = { opening = it.filter(Char::isDigit) },
+                        label = { Text("Modal awal (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = sales,
+                        onValueChange = { sales = it.filter(Char::isDigit) },
+                        label = { Text("Penjualan (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    OutlinedTextField(
+                        value = refunds,
+                        onValueChange = { refunds = it.filter(Char::isDigit) },
+                        label = { Text("Refund (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = otherIn,
+                        onValueChange = { otherIn = it.filter(Char::isDigit) },
+                        label = { Text("Kas masuk (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    OutlinedTextField(
+                        value = otherOut,
+                        onValueChange = { otherOut = it.filter(Char::isDigit) },
+                        label = { Text("Kas keluar (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = physical,
+                        onValueChange = { physical = it.filter(Char::isDigit) },
+                        label = { Text("Fisik laci (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Catatan shift") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        Text("Ekspektasi: ${formatIdrMinor(expected)}", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Selisih (Variance): ${formatIdrMinor(variance)}",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -552,6 +650,7 @@ fun PosCashCountDialog(
                     )
                 },
                 enabled = note.isNotBlank(),
+                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Simpan Hitungan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
@@ -574,13 +673,32 @@ fun StockOpnameDialog(
         onDismissRequest = onDismiss,
         title = { Text("Stok Opname Cabang (Bukti Fisik)") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                OutlinedTextField(value = warehouse, onValueChange = { warehouse = it }, label = { Text("Gudang") }, singleLine = true)
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Tanggal") }, singleLine = true)
-                OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text("SKU / Kode Barang") }, singleLine = true)
-                OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Nama Barang") }, singleLine = true)
-                OutlinedTextField(value = qtyWhole, onValueChange = { qtyWhole = it.filter(Char::isDigit) }, label = { Text("Jumlah fisik (unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true)
+            Column(
+                modifier = Modifier
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    OutlinedTextField(
+                        value = warehouse,
+                        onValueChange = { warehouse = it },
+                        label = { Text("Gudang") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = date,
+                        onValueChange = { date = it },
+                        label = { Text("Tanggal") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text("SKU / Kode Barang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Nama Barang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = qtyWhole, onValueChange = { qtyWhole = it.filter(Char::isDigit) }, label = { Text("Jumlah fisik (unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {

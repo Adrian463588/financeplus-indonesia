@@ -120,12 +120,12 @@ CI memakai satu job Windows dengan hak akses baca. Job memeriksa format, Clippy,
 Pendamping Android offline-first (`android/`) yang berbagi domain akuntansi Rust (`crates/finance-core` + `crates/finance-ffi` via UniFFI & `cargo-ndk`):
 
 - **Mode Pribadi (Mandiri Offline):** dompet tunai/bank/e-wallet/kartu kredit, entri cepat berpasangan, split kategori, transfer tanpa menggandakan pemasukan/beban, anggaran bulanan, target tabungan, pengingat tagihan manual, OCR struk lokal (CameraX + ML Kit on-device + tinjauan manusia), laporan harian–tahunan, ekspor PDF/CSV/terenkripsi `.fplus`, serta cadangan & pemulihan terenkripsi `.fplusbak` (Argon2id + ChaCha20-Poly1305).
-- **Mode Perusahaan (Companion Cabang):** pencatatan biaya/reimbursement/draf faktur cabang, hitung kas harian POS dengan pelacakan selisih (*variance*), stok opname, brankas bukti terenkripsi, dan pertukaran berkas offline `.fplus` (bertanda tangan Ed25519 + AEAD) dengan aplikasi desktop Windows (`src/mobile_exchange.rs`).
+- **Mode Perusahaan (Companion Cabang):** pencatatan biaya/reimbursement/draf faktur cabang, hitung kas harian POS dengan pelacakan selisih (*variance*), stok opname, brankas bukti terenkripsi, dan pertukaran berkas offline `.fplus` (bertanda tangan Ed25519 + AEAD) terhubung langsung ke panel **Pertukaran Mobile (.fplus)** di menu **Pengaturan** aplikasi desktop Windows (`src/mobile_exchange.rs`).
 - **Build & Uji:**
-  - Rust workspace: `cargo test --workspace` dan `cargo clippy --workspace --all-targets -- -D warnings`
+  - Rust workspace: `cargo test --workspace --locked` dan `cargo clippy --workspace --all-targets --locked -- -D warnings`
   - Android JNI & UniFFI: `powershell -ExecutionPolicy Bypass -File scripts/build-android-rust.ps1` (target `arm64-v8a` & `x86_64`, 16 KB ELF alignment)
-  - Android Gradle: `cd android; .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
-  - Spesifikasi & bukti verifikasi: [specs/mobile/spec.md](specs/mobile/spec.md) dan [specs/mobile/VERIFICATION.md](specs/mobile/VERIFICATION.md).
+  - Android Gradle: `cd android; .\gradlew.bat :core:platform:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` (`:app:connectedDebugAndroidTest` untuk UI test Compose offline)
+  - Dokumentasi & bukti verifikasi: [Panduan Pengguna Mobile](docs/MOBILE_USER_GUIDE.md), [specs/mobile/spec.md](specs/mobile/spec.md), dan [specs/mobile/VERIFICATION.md](specs/mobile/VERIFICATION.md).
 
 ## Author
 

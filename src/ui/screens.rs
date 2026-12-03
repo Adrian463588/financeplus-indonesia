@@ -709,10 +709,55 @@ impl App {
             row![action("Buat cadangan", Message::ChooseBackup), secondary("Pulihkan ke salinan", Message::ChooseRestore)].spacing(8),
             muted("Cadangan memuat isi dokumen. Simpan di penyimpanan yang aksesnya Anda kendalikan.")
         ].spacing(12));
+        let mut mobile_exchange = column![
+            strong("Pertukaran Mobile (.fplus)", 18),
+            muted("Ekspor referensi entitas/COA ke Android atau tinjau paket capture .fplus dari Android sebelum diposting ke buku besar desktop."),
+            row![
+                field("Workspace ID", "biz-demo", &self.mobile_workspace_id, Message::MobileWorkspaceId).width(FILL),
+                field("Entity ID", "ENT-CONTOH", &self.mobile_entity_id, Message::MobileEntityId).width(FILL),
+                field("Kata sandi .fplus", "Min 6 karakter", &self.mobile_passphrase, Message::MobilePassphrase).width(FILL)
+            ].spacing(12),
+            row![
+                secondary("Ekspor Referensi (.fplus)", Message::ExportMobileReference),
+                action("Impor & Tinjau (.fplus)", Message::ImportMobileFplus)
+            ].spacing(8)
+        ].spacing(12);
+        if let Some(preview) = &self.mobile_preview {
+            let mut preview_col = column![
+                strong(
+                    format!(
+                        "Pratinjau paket {} ({} entri)",
+                        preview.package_id, preview.event_count
+                    ),
+                    15
+                ),
+                muted(format!(
+                    "Workspace: {} • Entitas: {}",
+                    preview.workspace_id,
+                    preview.entity_id.as_deref().unwrap_or("-")
+                ))
+            ]
+            .spacing(6);
+            for line in &preview.summary_lines {
+                preview_col = preview_col.push(muted(line.clone()));
+            }
+            preview_col = preview_col.push(
+                row![
+                    action(
+                        "Setujui, Posting & Simpan ACK (.fplus)",
+                        Message::ApproveMobileFplus
+                    ),
+                    secondary("Batalkan Pratinjau", Message::CancelMobileFplus)
+                ]
+                .spacing(8),
+            );
+            mobile_exchange = mobile_exchange.push(preview_col);
+        }
         column![
             strong("Pengaturan", 30),
             row![panel(company), panel(closing)].spacing(12),
-            backups
+            backups,
+            panel(mobile_exchange)
         ]
         .spacing(16)
         .into()
