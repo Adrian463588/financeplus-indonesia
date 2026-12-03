@@ -1,0 +1,69 @@
+package id.financeplus.mobile
+
+import id.financeplus.mobile.bridge.uniffi.FfiAccount
+import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
+import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
+import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
+import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
+import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
+import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
+import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
+import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
+import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
+import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
+import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
+import id.financeplus.mobile.core.platform.UserPreferences
+
+enum class PersonalTab(val label: String) {
+    RINGKASAN("Ringkasan"),
+    TRANSAKSI("Transaksi"),
+    ANGGARAN("Anggaran"),
+    LAPORAN("Laporan"),
+}
+
+enum class BusinessTab(val label: String) {
+    RINGKASAN("Ringkasan"),
+    AKTIVITAS("Aktivitas"),
+    DOKUMEN("Dokumen"),
+    TRANSFER("Transfer"),
+}
+
+data class OcrPendingDraft(
+    val mime: String,
+    val bytes: ByteArray,
+    val rawText: String,
+    val suggestion: FfiOcrSuggestion,
+    val evidenceId: String? = null,
+)
+
+data class FinanceUiState(
+    val isLoading: Boolean = true,
+    val isBusy: Boolean = false,
+    val isLocked: Boolean = false,
+    val needsOnboarding: Boolean = true,
+    val prefs: UserPreferences = UserPreferences(),
+    val workspace: FfiWorkspace? = null,
+    val accounts: List<FfiAccount> = emptyList(),
+    val journals: List<FfiJournalEntry> = emptyList(),
+    val budgets: List<FfiBudgetItem> = emptyList(),
+    val goals: List<FfiSavingsGoal> = emptyList(),
+    val reminders: List<FfiRecurringReminder> = emptyList(),
+    val evidenceList: List<FfiEvidenceRecord> = emptyList(),
+    val reportPeriodKind: FfiPeriodKind = FfiPeriodKind.MONTHLY,
+    val reportAnchorDate: String = "",
+    val reportCustomEndDate: String = "",
+    val report: FfiFinancialReport? = null,
+    val branches: List<FfiBranchInfo> = emptyList(),
+    val selectedBranchId: String = "PUSAT",
+    val captures: List<FfiBusinessCapture> = emptyList(),
+    val posCounts: List<FfiPosCashCount> = emptyList(),
+    val stockItems: List<FfiStockOpnameItem> = emptyList(),
+    val snapshot: FfiReportingSnapshot? = null,
+    val searchQuery: String = "",
+    val pendingOcr: OcrPendingDraft? = null,
+    val errorMessage: String? = null,
+    val statusBanner: String? = null,
+)

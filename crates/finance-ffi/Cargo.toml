@@ -1,0 +1,22 @@
+[package]
+name = "finance-ffi"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[lib]
+name = "finance_ffi"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+finance-core = { path = "../finance-core" }
+thiserror = "2"
+uniffi = { version = "0.28", features = ["cli"] }
+
+[lints.rust]
+unsafe_code = "forbid"

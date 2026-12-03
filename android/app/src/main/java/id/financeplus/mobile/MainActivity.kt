@@ -1,0 +1,574 @@
+package id.financeplus.mobile
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.SyncAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
+import id.financeplus.mobile.core.designsystem.AppSpacing
+import id.financeplus.mobile.core.designsystem.ErrorBanner
+import id.financeplus.mobile.core.designsystem.FinancePlusTheme
+import id.financeplus.mobile.core.platform.BiometricLockHelper
+import id.financeplus.mobile.ui.BudgetAndGoalsScreen
+import id.financeplus.mobile.ui.BusinessActivityScreen
+import id.financeplus.mobile.ui.BusinessCaptureSheet
+import id.financeplus.mobile.ui.BusinessDocumentsScreen
+import id.financeplus.mobile.ui.BusinessHomeScreen
+import id.financeplus.mobile.ui.CameraReceiptDialog
+import id.financeplus.mobile.ui.OnboardingScreen
+import id.financeplus.mobile.ui.PersonalHomeScreen
+import id.financeplus.mobile.ui.PosCashCountDialog
+import id.financeplus.mobile.ui.QuickEntrySheet
+import id.financeplus.mobile.ui.ReportsScreen
+import id.financeplus.mobile.ui.SettingsScreen
+import id.financeplus.mobile.ui.StockOpnameDialog
+import id.financeplus.mobile.ui.TransactionsScreen
+import id.financeplus.mobile.ui.TransferDataScreen
+import id.financeplus.mobile.ui.WalletsScreen
+
+class MainActivity : FragmentActivity() {
+    private val viewModel: FinanceViewModel by viewModels {
+        val app = application as FinancePlusApplication
+        FinanceViewModel.Factory(app.financeRepository, app.preferencesRepository)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            FinancePlusTheme(
+                palette = state.prefs.palette,
+                themeMode = state.prefs.themeMode,
+                useDynamicColor = state.prefs.useDynamicColor,
+            ) {
+                FinancePlusAppRoot(
+                    activity = this,
+                    state = state,
+                    viewModel = viewModel,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinancePlusAppRoot(
+    activity: FragmentActivity,
+    state: FinanceUiState,
+    viewModel: FinanceViewModel,
+) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var pendingPassphrase by remember { mutableStateOf("") }
+    var pendingRestoreDialog by remember { mutableStateOf(false) }
+    var pendingPersonalFplusDialog by remember { mutableStateOf(false) }
+    var showCameraCapture by remember { mutableStateOf(false) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri != null) viewModel.runOcrFromUri(context, uri)
+    }
+
+    val documentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) viewModel.runOcrFromUri(context, uri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            showCameraCapture = true
+        } else {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri -> if (uri != null) viewModel.exportPdfToUri(context, uri) }
+
+    val exportReportCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> if (uri != null) viewModel.exportCsvToUri(context, uri, ledgerMode = false) }
+
+    val exportLedgerCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> if (uri != null) viewModel.exportCsvToUri(context, uri, ledgerMode = true) }
+
+    val exportBusinessFplusLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> if (uri != null) viewModel.exportFplusToUri(context, uri, pendingPassphrase, isBusiness = true) }
+
+    val exportPersonalFplusLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> if (uri != null) viewModel.exportFplusToUri(context, uri, pendingPassphrase, isBusiness = false) }
+
+    val importFplusLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.importFplusFromUri(context, uri, pendingPassphrase) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> if (uri != null) viewModel.exportBackupToUri(context, uri, pendingPassphrase) }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.restoreBackupFromUri(context, uri, pendingPassphrase) }
+
+    LaunchedEffect(state.statusBanner) {
+        val msg = state.statusBanner ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearMessages()
+    }
+
+    fun triggerOcrCapture() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            showCameraCapture = true
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    if (state.isLoading) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        return
+    }
+
+    if (state.isLocked) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(AppSpacing.lg),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Outlined.Lock, contentDescription = null)
+                Spacer(Modifier.height(AppSpacing.md))
+                Text("FinancePlus Terkunci", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(AppSpacing.md))
+                Button(
+                    onClick = {
+                        if (BiometricLockHelper.canAuthenticate(activity)) {
+                            BiometricLockHelper.authenticate(
+                                activity = activity,
+                                onSuccess = viewModel::unlock,
+                                onError = { /* user can retry */ },
+                            )
+                        } else {
+                            viewModel.unlock()
+                        }
+                    },
+                    modifier = Modifier.height(AppSpacing.minTouchTarget),
+                ) { Text("Buka Kunci") }
+            }
+        }
+        return
+    }
+
+    if (state.needsOnboarding || state.workspace == null) {
+        OnboardingScreen(
+            isBusy = state.isBusy,
+            errorMessage = state.errorMessage,
+            canCancel = state.workspace != null,
+            onCreateWorkspace = viewModel::createWorkspace,
+            onRestoreBackup = { pendingRestoreDialog = true },
+            onCancel = viewModel::cancelOnboardingIfActive,
+        )
+        if (pendingRestoreDialog) {
+            PassphrasePromptDialog(
+                title = "Pulihkan Cadangan (.fplusbak)",
+                onDismiss = { pendingRestoreDialog = false },
+                onConfirm = { pass ->
+                    pendingPassphrase = pass
+                    pendingRestoreDialog = false
+                    restoreBackupLauncher.launch(arrayOf("*/*"))
+                },
+            )
+        }
+        return
+    }
+
+    var personalTab by rememberSaveable { mutableStateOf(PersonalTab.RINGKASAN) }
+    var businessTab by rememberSaveable { mutableStateOf(BusinessTab.RINGKASAN) }
+    var showQuickEntry by rememberSaveable { mutableStateOf(false) }
+    var showBusinessCapture by rememberSaveable { mutableStateOf(false) }
+    var showPosDialog by rememberSaveable { mutableStateOf(false) }
+    var showStockDialog by rememberSaveable { mutableStateOf(false) }
+    var showWallets by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+
+    val isTabletWidth = LocalConfiguration.current.screenWidthDp >= 600
+    val isBusiness = state.workspace.mode == FfiWorkspaceMode.BUSINESS
+
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (!showWallets && !showSettings) {
+                FloatingActionButton(
+                    onClick = {
+                        if (isBusiness) showBusinessCapture = true else showQuickEntry = true
+                    },
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi")
+                }
+            }
+        },
+        bottomBar = {
+            if (!isTabletWidth && !showWallets && !showSettings) {
+                NavigationBar {
+                    if (isBusiness) {
+                        listOf(
+                            BusinessTab.RINGKASAN to Icons.Outlined.Home,
+                            BusinessTab.AKTIVITAS to Icons.AutoMirrored.Outlined.ListAlt,
+                            BusinessTab.DOKUMEN to Icons.Outlined.Description,
+                            BusinessTab.TRANSFER to Icons.Outlined.SyncAlt,
+                        ).forEach { (tab, icon) ->
+                            NavigationBarItem(
+                                selected = businessTab == tab,
+                                onClick = { businessTab = tab },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(tab.label) },
+                            )
+                        }
+                    } else {
+                        listOf(
+                            PersonalTab.RINGKASAN to Icons.Outlined.Home,
+                            PersonalTab.TRANSAKSI to Icons.Outlined.Receipt,
+                            PersonalTab.ANGGARAN to Icons.Outlined.PieChart,
+                            PersonalTab.LAPORAN to Icons.Outlined.Assessment,
+                        ).forEach { (tab, icon) ->
+                            NavigationBarItem(
+                                selected = personalTab == tab,
+                                onClick = { personalTab = tab },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(tab.label) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (isTabletWidth && !showWallets && !showSettings) {
+                NavigationRail {
+                    if (isBusiness) {
+                        listOf(
+                            BusinessTab.RINGKASAN to Icons.Outlined.Home,
+                            BusinessTab.AKTIVITAS to Icons.AutoMirrored.Outlined.ListAlt,
+                            BusinessTab.DOKUMEN to Icons.Outlined.Description,
+                            BusinessTab.TRANSFER to Icons.Outlined.SyncAlt,
+                        ).forEach { (tab, icon) ->
+                            NavigationRailItem(
+                                selected = businessTab == tab,
+                                onClick = { businessTab = tab },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(tab.label) },
+                            )
+                        }
+                    } else {
+                        listOf(
+                            PersonalTab.RINGKASAN to Icons.Outlined.Home,
+                            PersonalTab.TRANSAKSI to Icons.Outlined.Receipt,
+                            PersonalTab.ANGGARAN to Icons.Outlined.PieChart,
+                            PersonalTab.LAPORAN to Icons.Outlined.Assessment,
+                        ).forEach { (tab, icon) ->
+                            NavigationRailItem(
+                                selected = personalTab == tab,
+                                onClick = { personalTab = tab },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(tab.label) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                if (state.isBusy) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                state.errorMessage?.let { err ->
+                    ErrorBanner(
+                        message = err,
+                        modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
+                    )
+                }
+
+                when {
+                    showSettings -> SettingsScreen(
+                        state = state,
+                        onBack = { showSettings = false },
+                        onSelectPalette = viewModel::setPalette,
+                        onSelectThemeMode = viewModel::setThemeMode,
+                        onToggleDynamicColor = viewModel::setDynamicColor,
+                        onToggleBiometric = viewModel::setBiometricLock,
+                        onSwitchWorkspace = {
+                            showSettings = false
+                            viewModel.switchWorkspace(it)
+                        },
+                        onNewWorkspace = {
+                            showSettings = false
+                            viewModel.startNewWorkspace()
+                        },
+                        onExportBackup = { pass ->
+                            pendingPassphrase = pass
+                            exportBackupLauncher.launch("financeplus-${state.workspace.id}.fplusbak")
+                        },
+                        onRestoreBackup = { pass ->
+                            pendingPassphrase = pass
+                            restoreBackupLauncher.launch(arrayOf("*/*"))
+                        },
+                        onDeleteWorkspace = {
+                            showSettings = false
+                            viewModel.deleteActiveWorkspace(context)
+                        },
+                    )
+                    showWallets -> WalletsScreen(
+                        state = state,
+                        onAddWallet = viewModel::addWallet,
+                        onBack = { showWallets = false },
+                    )
+                    isBusiness -> when (businessTab) {
+                        BusinessTab.RINGKASAN -> BusinessHomeScreen(
+                            state = state,
+                            onSelectBranch = viewModel::selectBranch,
+                            onOpenCapture = { showBusinessCapture = true },
+                            onOpenPosCount = { showPosDialog = true },
+                            onOpenStockOpname = { showStockDialog = true },
+                            onOpenSettings = { showSettings = true },
+                        )
+                        BusinessTab.AKTIVITAS -> BusinessActivityScreen(
+                            state = state,
+                            onOpenCapture = { showBusinessCapture = true },
+                        )
+                        BusinessTab.DOKUMEN -> BusinessDocumentsScreen(
+                            state = state,
+                            onCaptureCamera = { triggerOcrCapture() },
+                            onPickPhoto = {
+                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                        )
+                        BusinessTab.TRANSFER -> TransferDataScreen(
+                            state = state,
+                            onExportFplus = { pass ->
+                                pendingPassphrase = pass
+                                exportBusinessFplusLauncher.launch("capture-${state.workspace.id}.fplus")
+                            },
+                            onImportFplus = { pass ->
+                                pendingPassphrase = pass
+                                importFplusLauncher.launch(arrayOf("*/*"))
+                            },
+                            onExportCsv = { exportLedgerCsvLauncher.launch("jurnal-${state.workspace.id}.csv") },
+                            onExportPdf = { exportPdfLauncher.launch("laporan-${state.workspace.id}.pdf") },
+                        )
+                    }
+                    else -> when (personalTab) {
+                        PersonalTab.RINGKASAN -> PersonalHomeScreen(
+                            state = state,
+                            onToggleHideBalances = viewModel::toggleHideBalances,
+                            onSelectPeriod = { viewModel.setReportPeriod(it) },
+                            onOpenQuickEntry = { showQuickEntry = true },
+                            onOpenWallets = { showWallets = true },
+                            onOpenSettings = { showSettings = true },
+                            onOpenTransactions = { personalTab = PersonalTab.TRANSAKSI },
+                        )
+                        PersonalTab.TRANSAKSI -> TransactionsScreen(
+                            state = state,
+                            onSearchChange = viewModel::updateSearch,
+                            onReverseJournal = viewModel::reverseJournal,
+                            onOpenQuickEntry = { showQuickEntry = true },
+                        )
+                        PersonalTab.ANGGARAN -> BudgetAndGoalsScreen(
+                            state = state,
+                            onUpsertBudget = viewModel::upsertBudget,
+                            onUpsertGoal = viewModel::upsertGoal,
+                            onCreateReminder = viewModel::createReminder,
+                        )
+                        PersonalTab.LAPORAN -> ReportsScreen(
+                            state = state,
+                            onSelectPeriod = { viewModel.setReportPeriod(it) },
+                            onExportPdf = { exportPdfLauncher.launch("laporan-${state.workspace.id}.pdf") },
+                            onExportReportCsv = { exportReportCsvLauncher.launch("ringkasan-${state.workspace.id}.csv") },
+                            onExportLedgerCsv = { exportLedgerCsvLauncher.launch("jurnal-${state.workspace.id}.csv") },
+                            onExportFplus = { pendingPersonalFplusDialog = true },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQuickEntry) {
+        QuickEntrySheet(
+            state = state,
+            onDismiss = { showQuickEntry = false },
+            onPickPhoto = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onCaptureCamera = { triggerOcrCapture() },
+            onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
+            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId ->
+                viewModel.postQuickEntry(kind, date, note, wallet, target, cat, splits, total, evId)
+                showQuickEntry = false
+            },
+        )
+    }
+
+    if (showBusinessCapture) {
+        BusinessCaptureSheet(
+            state = state,
+            onDismiss = { showBusinessCapture = false },
+            onSubmit = { kind, cc, cp, date, amt, acc, pay, note ->
+                viewModel.saveBusinessCapture(kind, cc, cp, date, amt, acc, pay, note, state.pendingOcr?.evidenceId)
+                showBusinessCapture = false
+            },
+        )
+    }
+
+    if (showPosDialog) {
+        PosCashCountDialog(
+            onDismiss = { showPosDialog = false },
+            onSubmit = { date, op, sales, ref, oin, oout, phys, note ->
+                viewModel.recordPosCashCount(date, op, sales, ref, oin, oout, phys, note)
+                showPosDialog = false
+            },
+        )
+    }
+
+    if (showStockDialog) {
+        StockOpnameDialog(
+            onDismiss = { showStockDialog = false },
+            onSubmit = { wh, date, sku, name, qty, note ->
+                viewModel.recordStockOpname(wh, date, sku, name, qty, note)
+                showStockDialog = false
+            },
+        )
+    }
+
+    if (pendingPersonalFplusDialog) {
+        PassphrasePromptDialog(
+            title = "Ekspor Buku Besar Pribadi (.fplus)",
+            onDismiss = { pendingPersonalFplusDialog = false },
+            onConfirm = { pass ->
+                pendingPassphrase = pass
+                pendingPersonalFplusDialog = false
+                exportPersonalFplusLauncher.launch("pribadi-${state.workspace.id}.fplus")
+            },
+        )
+    }
+
+    if (showCameraCapture) {
+        CameraReceiptDialog(
+            onDismiss = { showCameraCapture = false },
+            onCapturedUri = { uri ->
+                showCameraCapture = false
+                viewModel.runOcrFromUri(context, uri)
+            },
+            onError = {
+                showCameraCapture = false
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+        )
+    }
+}
+
+@Composable
+private fun PassphrasePromptDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var pass by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = pass,
+                onValueChange = { pass = it },
+                label = { Text("Kata sandi enkripsi (min 6 karakter)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(pass) }, enabled = pass.length >= 6) {
+                Text("Lanjutkan")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}

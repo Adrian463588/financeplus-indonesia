@@ -115,6 +115,18 @@ Gunakan Rust dengan target MSVC Windows x64 serta Visual Studio C++ Build Tools.
 
 CI memakai satu job Windows dengan hak akses baca. Job memeriksa format, Clippy, tes, RustSec, dan secret scan. Lingkup pratinjau dan gate Sprint 00–11 ditelusuri dalam [verifikasi](specs/VERIFICATION.md). Lihat juga [panduan](PANDUAN.md), [desain](DESIGN.md), [arsitektur target](ARCHITECTURE.md), [roadmap](ROADMAP.md), dan [batas regulasi](COMPLIANCE.md).
 
+## FinancePlus Mobile (Android + Shared Rust Core)
+
+Pendamping Android offline-first (`android/`) yang berbagi domain akuntansi Rust (`crates/finance-core` + `crates/finance-ffi` via UniFFI & `cargo-ndk`):
+
+- **Mode Pribadi (Mandiri Offline):** dompet tunai/bank/e-wallet/kartu kredit, entri cepat berpasangan, split kategori, transfer tanpa menggandakan pemasukan/beban, anggaran bulanan, target tabungan, pengingat tagihan manual, OCR struk lokal (CameraX + ML Kit on-device + tinjauan manusia), laporan harian–tahunan, ekspor PDF/CSV/terenkripsi `.fplus`, serta cadangan & pemulihan terenkripsi `.fplusbak` (Argon2id + ChaCha20-Poly1305).
+- **Mode Perusahaan (Companion Cabang):** pencatatan biaya/reimbursement/draf faktur cabang, hitung kas harian POS dengan pelacakan selisih (*variance*), stok opname, brankas bukti terenkripsi, dan pertukaran berkas offline `.fplus` (bertanda tangan Ed25519 + AEAD) dengan aplikasi desktop Windows (`src/mobile_exchange.rs`).
+- **Build & Uji:**
+  - Rust workspace: `cargo test --workspace` dan `cargo clippy --workspace --all-targets -- -D warnings`
+  - Android JNI & UniFFI: `powershell -ExecutionPolicy Bypass -File scripts/build-android-rust.ps1` (target `arm64-v8a` & `x86_64`, 16 KB ELF alignment)
+  - Android Gradle: `cd android; .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
+  - Spesifikasi & bukti verifikasi: [specs/mobile/spec.md](specs/mobile/spec.md) dan [specs/mobile/VERIFICATION.md](specs/mobile/VERIFICATION.md).
+
 ## Author
 
 Dibuat oleh [Adrian463588](https://github.com/Adrian463588).

@@ -1,0 +1,428 @@
+package id.financeplus.mobile.core.bridge
+
+import id.financeplus.mobile.bridge.uniffi.FfiAccount
+import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
+import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
+import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
+import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
+import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
+import id.financeplus.mobile.bridge.uniffi.FfiCaptureState
+import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
+import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
+import id.financeplus.mobile.bridge.uniffi.FfiImportSummary
+import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
+import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
+import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
+import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
+import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryRequest
+import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
+import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
+import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
+import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
+import id.financeplus.mobile.bridge.uniffi.FinanceEngine
+import id.financeplus.mobile.bridge.uniffi.parseOcrTextPreview
+import id.financeplus.mobile.bridge.uniffi.restoreEncryptedBackup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+class FinanceRepository(
+    private val dataDir: File,
+    private val masterKeyHex: String,
+) {
+    private val lock = Mutex()
+    private var activeEngine: FinanceEngine? = null
+    private var activeWorkspaceId: String = ""
+
+    private val _revision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = _revision.asStateFlow()
+
+    suspend fun openAndEnsureWorkspace(
+        workspaceId: String,
+        name: String,
+        mode: FfiWorkspaceMode,
+        currency: String = "IDR",
+        timezone: String = "Asia/Jakarta",
+        entityId: String? = null,
+    ): FfiWorkspace = withIo {
+        val engine = getOrOpenEngine(workspaceId)
+        val ws = engine.createWorkspace(name, mode, currency, timezone, entityId)
+        bumpRevision()
+        ws
+    }
+
+    suspend fun openExisting(workspaceId: String): FfiWorkspace = withIo {
+        val engine = getOrOpenEngine(workspaceId)
+        engine.getWorkspace()
+    }
+
+    suspend fun getAccounts(workspaceId: String): List<FfiAccount> = withIo {
+        getOrOpenEngine(workspaceId).listAccounts()
+    }
+
+    suspend fun createWallet(
+        workspaceId: String,
+        code: String,
+        name: String,
+        kind: FfiAccountKind,
+        subtype: FfiAccountSubtype,
+        openingMinor: Long,
+        openingDate: String,
+    ): FfiAccount = withIo {
+        val acc = getOrOpenEngine(workspaceId).createAccount(
+            code = code,
+            name = name,
+            kind = kind,
+            subtype = subtype,
+            openingBalanceMinor = openingMinor,
+            openingDate = openingDate,
+        )
+        bumpRevision()
+        acc
+    }
+
+    suspend fun postQuickEntry(
+        workspaceId: String,
+        kind: FfiQuickEntryKind,
+        localDate: String,
+        note: String,
+        walletCode: String,
+        targetWalletCode: String?,
+        categoryCode: String?,
+        splits: List<FfiSplitAllocation>,
+        totalMinor: Long,
+        evidenceId: String?,
+    ): FfiJournalEntry = withIo {
+        val entry = getOrOpenEngine(workspaceId).postQuickEntry(
+            FfiQuickEntryRequest(
+                kind = kind,
+                localDate = localDate,
+                note = note,
+                walletCode = walletCode,
+                targetWalletCode = targetWalletCode,
+                categoryCode = categoryCode,
+                splits = splits,
+                totalMinor = totalMinor,
+                evidenceId = evidenceId,
+                sourceEventId = "mob-${UUID.randomUUID()}",
+            ),
+        )
+        bumpRevision()
+        entry
+    }
+
+    suspend fun reverseJournal(
+        workspaceId: String,
+        journalId: String,
+        reversalDate: String,
+        reason: String,
+    ): FfiJournalEntry = withIo {
+        val entry = getOrOpenEngine(workspaceId).reverseJournal(journalId, reversalDate, reason)
+        bumpRevision()
+        entry
+    }
+
+    suspend fun listJournals(workspaceId: String, query: String? = null): List<FfiJournalEntry> =
+        withIo {
+            getOrOpenEngine(workspaceId).listJournals(query)
+        }
+
+    fun parseOcrPreview(rawText: String): FfiOcrSuggestion = parseOcrTextPreview(rawText)
+
+    suspend fun storeEvidence(
+        workspaceId: String,
+        mime: String,
+        bytes: ByteArray,
+        ocrRawText: String,
+    ): FfiEvidenceRecord = withIo {
+        val rec = getOrOpenEngine(workspaceId).storeEvidence(mime, bytes, ocrRawText)
+        bumpRevision()
+        rec
+    }
+
+    suspend fun reviewEvidence(
+        workspaceId: String,
+        evidenceId: String,
+        vendor: String,
+        referenceNo: String,
+        docDate: String,
+        totalMinor: Long,
+    ): FfiEvidenceRecord = withIo {
+        val rec = getOrOpenEngine(workspaceId).reviewEvidence(
+            evidenceId,
+            vendor,
+            referenceNo,
+            docDate,
+            totalMinor,
+        )
+        bumpRevision()
+        rec
+    }
+
+    suspend fun listEvidence(workspaceId: String): List<FfiEvidenceRecord> = withIo {
+        getOrOpenEngine(workspaceId).listEvidence()
+    }
+
+    suspend fun upsertBudget(
+        workspaceId: String,
+        categoryCode: String,
+        monthYm: String,
+        limitMinor: Long,
+    ) = withIo {
+        getOrOpenEngine(workspaceId).upsertBudget(categoryCode, monthYm, limitMinor)
+        bumpRevision()
+    }
+
+    suspend fun listBudgets(workspaceId: String, monthYm: String): List<FfiBudgetItem> = withIo {
+        getOrOpenEngine(workspaceId).listBudgets(monthYm)
+    }
+
+    suspend fun upsertGoal(
+        workspaceId: String,
+        id: String?,
+        name: String,
+        targetMinor: Long,
+        currentMinor: Long,
+        targetDate: String?,
+    ): FfiSavingsGoal = withIo {
+        val goal = getOrOpenEngine(workspaceId).upsertSavingsGoal(id, name, targetMinor, currentMinor, targetDate)
+        bumpRevision()
+        goal
+    }
+
+    suspend fun listGoals(workspaceId: String): List<FfiSavingsGoal> = withIo {
+        getOrOpenEngine(workspaceId).listSavingsGoals()
+    }
+
+    suspend fun createReminder(
+        workspaceId: String,
+        title: String,
+        kind: FfiQuickEntryKind,
+        amountMinor: Long,
+        walletCode: String,
+        categoryCode: String,
+        nextDueDate: String,
+        cadenceDays: Long,
+    ): FfiRecurringReminder = withIo {
+        val rem = getOrOpenEngine(workspaceId).createRecurringReminder(
+            title,
+            kind,
+            amountMinor,
+            walletCode,
+            categoryCode,
+            nextDueDate,
+            cadenceDays,
+        )
+        bumpRevision()
+        rem
+    }
+
+    suspend fun listReminders(workspaceId: String): List<FfiRecurringReminder> = withIo {
+        getOrOpenEngine(workspaceId).listRecurringReminders()
+    }
+
+    suspend fun getReport(
+        workspaceId: String,
+        kind: FfiPeriodKind,
+        startDate: String,
+        endDate: String,
+    ): FfiFinancialReport = withIo {
+        getOrOpenEngine(workspaceId).getReport(kind, startDate, endDate)
+    }
+
+    suspend fun exportReportCsv(
+        workspaceId: String,
+        kind: FfiPeriodKind,
+        startDate: String,
+        endDate: String,
+    ): String = withIo {
+        getOrOpenEngine(workspaceId).exportReportCsv(kind, startDate, endDate)
+    }
+
+    suspend fun exportLedgerCsv(workspaceId: String): String = withIo {
+        getOrOpenEngine(workspaceId).exportLedgerCsv()
+    }
+
+    suspend fun saveBusinessCapture(
+        workspaceId: String,
+        kind: FfiCaptureKind,
+        branchId: String,
+        costCenter: String,
+        counterparty: String,
+        localDate: String,
+        amountMinor: Long,
+        accountCode: String,
+        paymentAccountCode: String,
+        note: String,
+        evidenceId: String?,
+    ): FfiBusinessCapture = withIo {
+        val cap = getOrOpenEngine(workspaceId).saveBusinessCapture(
+            eventId = "cap-${UUID.randomUUID()}",
+            kind = kind,
+            branchId = branchId,
+            costCenter = costCenter,
+            counterparty = counterparty,
+            localDate = localDate,
+            amountMinor = amountMinor,
+            accountCode = accountCode,
+            paymentAccountCode = paymentAccountCode,
+            note = note,
+            state = FfiCaptureState.REVIEWED,
+            evidenceId = evidenceId,
+        )
+        bumpRevision()
+        cap
+    }
+
+    suspend fun listBusinessCaptures(workspaceId: String): List<FfiBusinessCapture> = withIo {
+        getOrOpenEngine(workspaceId).listBusinessCaptures()
+    }
+
+    suspend fun listBranches(workspaceId: String): List<FfiBranchInfo> = withIo {
+        getOrOpenEngine(workspaceId).listBranches()
+    }
+
+    suspend fun recordPosCashCount(
+        workspaceId: String,
+        branchId: String,
+        localDate: String,
+        openingFloatMinor: Long,
+        cashSalesMinor: Long,
+        cashRefundsMinor: Long,
+        otherInMinor: Long,
+        otherOutMinor: Long,
+        physicalCountMinor: Long,
+        note: String,
+    ): FfiPosCashCount = withIo {
+        val pos = getOrOpenEngine(workspaceId).recordPosCashCount(
+            branchId,
+            localDate,
+            openingFloatMinor,
+            cashSalesMinor,
+            cashRefundsMinor,
+            otherInMinor,
+            otherOutMinor,
+            physicalCountMinor,
+            note,
+        )
+        bumpRevision()
+        pos
+    }
+
+    suspend fun listPosCashCounts(workspaceId: String): List<FfiPosCashCount> = withIo {
+        getOrOpenEngine(workspaceId).listPosCashCounts()
+    }
+
+    suspend fun recordStockOpname(
+        workspaceId: String,
+        branchId: String,
+        warehouse: String,
+        localDate: String,
+        sku: String,
+        itemName: String,
+        countedQtyMilli: Long,
+        note: String,
+    ): FfiStockOpnameItem = withIo {
+        val stock = getOrOpenEngine(workspaceId).recordStockOpname(
+            branchId,
+            warehouse,
+            localDate,
+            sku,
+            itemName,
+            countedQtyMilli,
+            note,
+        )
+        bumpRevision()
+        stock
+    }
+
+    suspend fun listStockOpname(workspaceId: String): List<FfiStockOpnameItem> = withIo {
+        getOrOpenEngine(workspaceId).listStockOpname()
+    }
+
+    suspend fun latestSnapshot(workspaceId: String): FfiReportingSnapshot? = withIo {
+        getOrOpenEngine(workspaceId).latestSnapshot()
+    }
+
+    suspend fun exportBusinessFplus(workspaceId: String, passphrase: String): ByteArray = withIo {
+        val bytes = getOrOpenEngine(workspaceId).exportBusinessFplus(passphrase)
+        bumpRevision()
+        bytes
+    }
+
+    suspend fun exportPersonalFplus(workspaceId: String, passphrase: String): ByteArray = withIo {
+        getOrOpenEngine(workspaceId).exportPersonalFplus(passphrase)
+    }
+
+    suspend fun importFplus(
+        workspaceId: String,
+        passphrase: String,
+        packageBytes: ByteArray,
+    ): FfiImportSummary = withIo {
+        val res = getOrOpenEngine(workspaceId).importFplus(passphrase, packageBytes)
+        bumpRevision()
+        res
+    }
+
+    suspend fun exportBackup(workspaceId: String, passphrase: String, destFile: File) = withIo {
+        getOrOpenEngine(workspaceId).exportEncryptedBackup(passphrase, destFile.absolutePath)
+    }
+
+    suspend fun restoreBackup(passphrase: String, backupFile: File): String = withIo {
+        activeEngine?.close()
+        activeEngine = null
+        activeWorkspaceId = ""
+        val restoredWs = restoreEncryptedBackup(
+            dataDir.absolutePath,
+            passphrase,
+            backupFile.absolutePath,
+            masterKeyHex,
+        )
+        bumpRevision()
+        restoredWs
+    }
+
+    suspend fun deleteWorkspaceData(workspaceId: String) = withIo {
+        if (activeWorkspaceId == workspaceId) {
+            activeEngine?.close()
+            activeEngine = null
+            activeWorkspaceId = ""
+        }
+        File(dataDir, "workspaces/$workspaceId").deleteRecursively()
+        bumpRevision()
+    }
+
+    private fun getOrOpenEngine(workspaceId: String): FinanceEngine {
+        val current = activeEngine
+        if (current != null && activeWorkspaceId == workspaceId) {
+            return current
+        }
+        current?.close()
+        dataDir.mkdirs()
+        val opened = FinanceEngine.open(dataDir.absolutePath, workspaceId, masterKeyHex)
+        activeEngine = opened
+        activeWorkspaceId = workspaceId
+        return opened
+    }
+
+    private suspend fun <T> withIo(block: () -> T): T = withContext(Dispatchers.IO) {
+        lock.withLock {
+            block()
+        }
+    }
+
+    private fun bumpRevision() {
+        _revision.value = _revision.value + 1L
+    }
+}
