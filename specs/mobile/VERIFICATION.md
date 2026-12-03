@@ -38,3 +38,15 @@
 - Desktop Windows GUI `Pertukaran Mobile (.fplus)` panel in `Pengaturan` (`src/ui.rs`, `src/ui/screens.rs`) renders cleanly in `--capture-demo` and its backend round-trip + preview parser (`preview_fplus_for_desktop`) pass Rust integration tests; end-to-end interactive mouse-click desktop GUI testing was not automated.
 - Airplane-mode offline test ran on `emulator-5554` earlier in the session; the post-UI-polish real-device run on `SM-G988B` (`RRCN3008VYE`) executed with Wi-Fi enabled (app itself has zero `INTERNET` permission in `AndroidManifest.xml`).
 - Release APK/AAB signing (`keystore`) is intentionally omitted; debug APK verified for build, `arm64-v8a` hardware execution, and native packaging.
+
+---
+
+## Addendum — OpenSpec Change `android-professional-redesign-rust-hardening` (`M09`)
+- **Branch:** `refactor/android-professional-ui-rust`
+- **Full Evidence Bundle:** `specs/mobile/changes/android-professional-redesign-rust-hardening/{VALIDATION_REPORT.md, TEST_MATRIX.md, FINAL_CHECKLIST.md}` + `screenshots/{before,after}/`
+- **Rust Gates (Final Run):** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (`6/6` `core_invariants` including `t07` signing-key wrapping & cross-device backup migration, `1/1` `documents`, `1/1` `ledger`, `1/1` `mobile_roundtrip`, `2/2` non-ignored `workflow`), and `./scripts/security.ps1` passed.
+- **Android Gates (Final Run on `RRCN3008VYE` / `SM-G988B` Android 13):**
+  - Unit tests: `10/10` passed (`FormattersTest` 5, `PreferencesModelTest` 1, `FinanceUiFormatTest` 4).
+  - `:app:lintDebug`, `:app:assembleDebug` (`66,145,072` B), `:app:assembleDebugAndroidTest` passed.
+  - `FinancePlusComposeTest::offlinePersonalAndBusinessEndToEndFlow` passed in `7.716s` on hardware `RRCN3008VYE` (including QuickEntry inline error preservation + sticky footer + concise nav).
+  - Real-device `1.0x Dark`, `1.0x Light`, and `2.0x Dark` visual audits (`screenshots/after/01..06.png`) verified unclipped `Beranda`/`Catatan`/`Anggaran`/`Laporan` tabs and unobstructed `"Simpan Transaksi"`; cold launch median `989 ms`.
