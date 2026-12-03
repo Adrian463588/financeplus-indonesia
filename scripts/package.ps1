@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$MakeNsis,
-    [string]$Version = '0.1.0',
+    [string]$Version = '0.2.0',
     [string]$ModelDir = 'output/models'
 )
 $ErrorActionPreference = 'Stop'
