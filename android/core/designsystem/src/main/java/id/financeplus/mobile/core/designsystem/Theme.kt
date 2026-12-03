@@ -18,7 +18,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +41,16 @@ object AppSpacing {
     val screen = 16.dp
     val lg = 24.dp
     val xl = 32.dp
+    val xxl = 48.dp
     val minTouchTarget = 48.dp
+}
+
+typealias SpacingTokens = AppSpacing
+
+object MotionTokens {
+    const val fastMs = 120
+    const val mediumMs = 150
+    const val containerMs = 200
 }
 
 @Immutable
@@ -57,152 +65,184 @@ data class FinanceSemanticColors(
 
 val LocalFinanceSemanticColors = staticCompositionLocalOf {
     FinanceSemanticColors(
-        income = Color(0xFF215E38),
-        incomeContainer = Color(0xFFDDFCE6),
-        expense = Color(0xFFBA1A1A),
-        expenseContainer = Color(0xFFFFDAD6),
-        warning = Color(0xFF805000),
-        warningContainer = Color(0xFFFFE5BA),
+        income = Color(0xFF18794E),
+        incomeContainer = Color(0xFFDCF2E7),
+        expense = Color(0xFFB42318),
+        expenseContainer = Color(0xFFFEE4E2),
+        warning = Color(0xFF956000),
+        warningContainer = Color(0xFFFEF0C7),
     )
 }
 
 private val EmeraldLight = lightColorScheme(
-    primary = Color(0xFF124D2E),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDDFCE6),
-    onPrimaryContainer = Color(0xFF143C25),
-    secondary = Color(0xFF2D6344),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD0EAD8),
-    onSecondaryContainer = Color(0xFF103520),
-    background = Color(0xFFF6F8F5),
-    onBackground = Color(0xFF161C18),
-    surface = Color(0xFFF7FAF7),
-    onSurface = Color(0xFF161C18),
-    surfaceVariant = Color(0xFFE7EFE9),
-    onSurfaceVariant = Color(0xFF46564B),
-    outline = Color(0xFF758279),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
+    primary = Color(0xFF215C46),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCF2E7),
+    onPrimaryContainer = Color(0xFF0F3828),
+    secondary = Color(0xFF3F5E51),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE7EFEA),
+    onSecondaryContainer = Color(0xFF18231E),
+    tertiary = Color(0xFF2E5C6E),
+    onTertiary = Color.White,
+    background = Color(0xFFF7F8F5),
+    onBackground = Color(0xFF18231E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF18231E),
+    surfaceVariant = Color(0xFFEEF2EE),
+    onSurfaceVariant = Color(0xFF495A52),
+    surfaceContainerLow = Color(0xFFF7F8F5),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFEAF0EC),
+    outline = Color(0xFF6E7E76),
+    outlineVariant = Color(0xFFD5DDD8),
+    error = Color(0xFFB42318),
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE4E2),
+    onErrorContainer = Color(0xFF55160C),
 )
 
 private val LavenderLight = lightColorScheme(
-    primary = Color(0xFF432077),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFECE6FA),
-    onPrimaryContainer = Color(0xFF432077),
-    secondary = Color(0xFF5D4686),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE5DCF5),
-    onSecondaryContainer = Color(0xFF281449),
-    background = Color(0xFFF4F0FC),
-    onBackground = Color(0xFF1D1924),
-    surface = Color(0xFFFAF8FE),
-    onSurface = Color(0xFF1D1924),
-    surfaceVariant = Color(0xFFEAE4F5),
-    onSurfaceVariant = Color(0xFF51485E),
-    outline = Color(0xFF766A85),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
+    primary = Color(0xFF4F467A),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8E4FA),
+    onPrimaryContainer = Color(0xFF1E1940),
+    secondary = Color(0xFF54526B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEBEAF2),
+    onSecondaryContainer = Color(0xFF1E1D2B),
+    tertiary = Color(0xFF215C46),
+    onTertiary = Color.White,
+    background = Color(0xFFF7F8F5),
+    onBackground = Color(0xFF18231E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF18231E),
+    surfaceVariant = Color(0xFFEFEFF4),
+    onSurfaceVariant = Color(0xFF4B4D5A),
+    surfaceContainerLow = Color(0xFFF7F8F5),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFECECF2),
+    outline = Color(0xFF6F7180),
+    outlineVariant = Color(0xFFD8D9E2),
+    error = Color(0xFFB42318),
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE4E2),
+    onErrorContainer = Color(0xFF55160C),
 )
 
 private val OceanLight = lightColorScheme(
-    primary = Color(0xFF173B80),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDFEDFE),
-    onPrimaryContainer = Color(0xFF173B80),
-    secondary = Color(0xFF335799),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD7E6FB),
-    onSecondaryContainer = Color(0xFF0E2757),
-    background = Color(0xFFEFF7FE),
-    onBackground = Color(0xFF181C24),
-    surface = Color(0xFFF6FAFE),
-    onSurface = Color(0xFF181C24),
-    surfaceVariant = Color(0xFFE1EAF5),
-    onSurfaceVariant = Color(0xFF445269),
-    outline = Color(0xFF66758A),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
+    primary = Color(0xFF155E75),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD5EEF5),
+    onPrimaryContainer = Color(0xFF0A3240),
+    secondary = Color(0xFF3E5A65),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE5EFF2),
+    onSecondaryContainer = Color(0xFF16242A),
+    tertiary = Color(0xFF215C46),
+    onTertiary = Color.White,
+    background = Color(0xFFF7F8F5),
+    onBackground = Color(0xFF18231E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF18231E),
+    surfaceVariant = Color(0xFFECF1F2),
+    onSurfaceVariant = Color(0xFF46575D),
+    surfaceContainerLow = Color(0xFFF7F8F5),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFE7EEF0),
+    outline = Color(0xFF6A7B81),
+    outlineVariant = Color(0xFFD2DCE0),
+    error = Color(0xFFB42318),
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE4E2),
+    onErrorContainer = Color(0xFF55160C),
 )
 
 private val FinanceDark = darkColorScheme(
-    primary = Color(0xFF9BD5AE),
-    onPrimary = Color(0xFF07391D),
-    primaryContainer = Color(0xFF244C33),
-    onPrimaryContainer = Color(0xFFDDFCE6),
-    secondary = Color(0xFF8AC29E),
-    onSecondary = Color(0xFF0B321C),
-    secondaryContainer = Color(0xFF20412C),
-    onSecondaryContainer = Color(0xFFCDEBD7),
-    background = Color(0xFF121914),
-    onBackground = Color(0xFFE0E9E0),
-    surface = Color(0xFF141C17),
-    onSurface = Color(0xFFE0E9E0),
-    surfaceVariant = Color(0xFF243028),
-    onSurfaceVariant = Color(0xFFBAC9BE),
-    outline = Color(0xFF8B9D90),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
+    primary = Color(0xFFA2D8B8),
+    onPrimary = Color(0xFF0E3524),
+    primaryContainer = Color(0xFF1E4635),
+    onPrimaryContainer = Color(0xFFDDF6E7),
+    secondary = Color(0xFF9AC2AE),
+    onSecondary = Color(0xFF102A20),
+    secondaryContainer = Color(0xFF23382E),
+    onSecondaryContainer = Color(0xFFDDF6E7),
+    tertiary = Color(0xFF9CC8D8),
+    onTertiary = Color(0xFF102833),
+    background = Color(0xFF101713),
+    onBackground = Color(0xFFE7EFE9),
+    surface = Color(0xFF19221D),
+    onSurface = Color(0xFFE7EFE9),
+    surfaceVariant = Color(0xFF233029),
+    onSurfaceVariant = Color(0xFFB7C6BC),
+    surfaceContainerLow = Color(0xFF141D18),
+    surfaceContainer = Color(0xFF19221D),
+    surfaceContainerHigh = Color(0xFF222E27),
+    outline = Color(0xFF839389),
+    outlineVariant = Color(0xFF2E3D35),
+    error = Color(0xFFFDA29B),
+    onError = Color(0xFF55160C),
+    errorContainer = Color(0xFF55160C),
+    onErrorContainer = Color(0xFFFEE4E2),
 )
 
 val FinanceTypography = Typography(
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+    displaySmall = TextStyle(
         fontSize = 28.sp,
-        lineHeight = 36.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
+    ),
+    headlineMedium = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum",
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontFeatureSettings = "tnum",
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontSize = 18.sp,
         lineHeight = 24.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    titleSmall = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Normal,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        fontWeight = FontWeight.Normal,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
     ),
 )
 
 val FinanceShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
 )
@@ -235,21 +275,21 @@ fun FinancePlusTheme(
 
     val semanticColors = if (isDark) {
         FinanceSemanticColors(
-            income = Color(0xFFA9DAB6),
-            incomeContainer = Color(0xFF1F472D),
-            expense = Color(0xFFFFB4AB),
-            expenseContainer = Color(0xFF690005),
-            warning = Color(0xFFFFD18A),
-            warningContainer = Color(0xFF543500),
+            income = Color(0xFF9AD7B4),
+            incomeContainer = Color(0xFF1E4635),
+            expense = Color(0xFFFDA29B),
+            expenseContainer = Color(0xFF55160C),
+            warning = Color(0xFFFEC84B),
+            warningContainer = Color(0xFF4E3400),
         )
     } else {
         FinanceSemanticColors(
-            income = Color(0xFF215E38),
-            incomeContainer = Color(0xFFDDFCE6),
-            expense = Color(0xFFBA1A1A),
-            expenseContainer = Color(0xFFFFDAD6),
-            warning = Color(0xFF805000),
-            warningContainer = Color(0xFFFFE5BA),
+            income = Color(0xFF18794E),
+            incomeContainer = Color(0xFFDCF2E7),
+            expense = Color(0xFFB42318),
+            expenseContainer = Color(0xFFFEE4E2),
+            warning = Color(0xFF956000),
+            warningContainer = Color(0xFFFEF0C7),
         )
     }
 
