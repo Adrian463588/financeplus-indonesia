@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,10 +19,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
@@ -30,7 +33,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Receipt
@@ -42,10 +44,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -54,6 +52,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,10 +66,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -309,103 +312,109 @@ private fun FinancePlusAppRoot(
     var showWallets by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    val isTabletWidth = LocalConfiguration.current.screenWidthDp >= 600
     val isBusiness = state.workspace.mode == FfiWorkspaceMode.BUSINESS
+    val showNav = !showWallets && !showSettings
 
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (!showWallets && !showSettings) {
-                FloatingActionButton(
-                    onClick = {
-                        if (isBusiness) showBusinessCapture = true else showQuickEntry = true
-                    },
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi")
+    BackHandler(enabled = showWallets || showSettings) {
+        when {
+            showSettings -> showSettings = false
+            showWallets -> showWallets = false
+        }
+    }
+
+    val adaptiveInfo = currentWindowAdaptiveInfo()
+    val layoutType = if (showNav) {
+        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
+    } else {
+        NavigationSuiteType.None
+    }
+    val navLabelStyle = if (LocalDensity.current.fontScale >= 1.75f) {
+        MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = (-0.3).sp)
+    } else {
+        MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    }
+
+    NavigationSuiteScaffold(
+        layoutType = layoutType,
+        navigationSuiteItems = {
+            if (isBusiness) {
+                listOf(
+                    BusinessTab.RINGKASAN to Icons.Outlined.Home,
+                    BusinessTab.AKTIVITAS to Icons.AutoMirrored.Outlined.ListAlt,
+                    BusinessTab.DOKUMEN to Icons.Outlined.Description,
+                    BusinessTab.TRANSFER to Icons.Outlined.SyncAlt,
+                ).forEach { (tab, icon) ->
+                    item(
+                        selected = businessTab == tab,
+                        onClick = { businessTab = tab },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = {
+                            Text(
+                                text = tab.label,
+                                style = navLabelStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            } else {
+                listOf(
+                    PersonalTab.RINGKASAN to Icons.Outlined.Home,
+                    PersonalTab.TRANSAKSI to Icons.Outlined.Receipt,
+                    PersonalTab.ANGGARAN to Icons.Outlined.PieChart,
+                    PersonalTab.LAPORAN to Icons.Outlined.Assessment,
+                ).forEach { (tab, icon) ->
+                    item(
+                        selected = personalTab == tab,
+                        onClick = { personalTab = tab },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = {
+                            Text(
+                                text = tab.label,
+                                style = navLabelStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
                 }
             }
         },
-        bottomBar = {
-            if (!isTabletWidth && !showWallets && !showSettings) {
-                NavigationBar {
-                    if (isBusiness) {
-                        listOf(
-                            BusinessTab.RINGKASAN to Icons.Outlined.Home,
-                            BusinessTab.AKTIVITAS to Icons.AutoMirrored.Outlined.ListAlt,
-                            BusinessTab.DOKUMEN to Icons.Outlined.Description,
-                            BusinessTab.TRANSFER to Icons.Outlined.SyncAlt,
-                        ).forEach { (tab, icon) ->
-                            NavigationBarItem(
-                                selected = businessTab == tab,
-                                onClick = { businessTab = tab },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    } else {
-                        listOf(
-                            PersonalTab.RINGKASAN to Icons.Outlined.Home,
-                            PersonalTab.TRANSAKSI to Icons.Outlined.Receipt,
-                            PersonalTab.ANGGARAN to Icons.Outlined.PieChart,
-                            PersonalTab.LAPORAN to Icons.Outlined.Assessment,
-                        ).forEach { (tab, icon) ->
-                            NavigationBarItem(
-                                selected = personalTab == tab,
-                                onClick = { personalTab = tab },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
+    ) {
+        Scaffold(
+            contentWindowInsets = if (showNav) {
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            } else {
+                WindowInsets.safeDrawing
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (showNav) {
+                    FloatingActionButton(
+                        onClick = {
+                            viewModel.clearError()
+                            if (isBusiness) showBusinessCapture = true else showQuickEntry = true
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi")
                     }
                 }
-            }
-        },
-    ) { padding ->
-        Row(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (isTabletWidth && !showWallets && !showSettings) {
-                NavigationRail {
-                    if (isBusiness) {
-                        listOf(
-                            BusinessTab.RINGKASAN to Icons.Outlined.Home,
-                            BusinessTab.AKTIVITAS to Icons.AutoMirrored.Outlined.ListAlt,
-                            BusinessTab.DOKUMEN to Icons.Outlined.Description,
-                            BusinessTab.TRANSFER to Icons.Outlined.SyncAlt,
-                        ).forEach { (tab, icon) ->
-                            NavigationRailItem(
-                                selected = businessTab == tab,
-                                onClick = { businessTab = tab },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    } else {
-                        listOf(
-                            PersonalTab.RINGKASAN to Icons.Outlined.Home,
-                            PersonalTab.TRANSAKSI to Icons.Outlined.Receipt,
-                            PersonalTab.ANGGARAN to Icons.Outlined.PieChart,
-                            PersonalTab.LAPORAN to Icons.Outlined.Assessment,
-                        ).forEach { (tab, icon) ->
-                            NavigationRailItem(
-                                selected = personalTab == tab,
-                                onClick = { personalTab = tab },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+            },
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 if (state.isBusy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                state.errorMessage?.let { err ->
-                    ErrorBanner(
-                        message = err,
-                        modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
-                    )
+                if (!showQuickEntry) {
+                    state.errorMessage?.let { err ->
+                        ErrorBanner(
+                            message = err,
+                            modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
+                        )
+                    }
                 }
 
                 when {
@@ -481,7 +490,10 @@ private fun FinancePlusAppRoot(
                             state = state,
                             onToggleHideBalances = viewModel::toggleHideBalances,
                             onSelectPeriod = { viewModel.setReportPeriod(it) },
-                            onOpenQuickEntry = { showQuickEntry = true },
+                            onOpenQuickEntry = {
+                                viewModel.clearError()
+                                showQuickEntry = true
+                            },
                             onOpenWallets = { showWallets = true },
                             onOpenSettings = { showSettings = true },
                             onOpenTransactions = { personalTab = PersonalTab.TRANSAKSI },
@@ -490,7 +502,10 @@ private fun FinancePlusAppRoot(
                             state = state,
                             onSearchChange = viewModel::updateSearch,
                             onReverseJournal = viewModel::reverseJournal,
-                            onOpenQuickEntry = { showQuickEntry = true },
+                            onOpenQuickEntry = {
+                                viewModel.clearError()
+                                showQuickEntry = true
+                            },
                         )
                         PersonalTab.ANGGARAN -> BudgetAndGoalsScreen(
                             state = state,
@@ -516,14 +531,26 @@ private fun FinancePlusAppRoot(
         QuickEntrySheet(
             state = state,
             onDismiss = { showQuickEntry = false },
+            onClearError = viewModel::clearError,
             onPickPhoto = {
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
             onCaptureCamera = { triggerOcrCapture() },
             onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
-            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId ->
-                viewModel.postQuickEntry(kind, date, note, wallet, target, cat, splits, total, evId)
-                showQuickEntry = false
+            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey ->
+                viewModel.postQuickEntry(
+                    kind = kind,
+                    localDate = date,
+                    note = note,
+                    walletCode = wallet,
+                    targetWalletCode = target,
+                    categoryCode = cat,
+                    splits = splits,
+                    totalMinor = total,
+                    evidenceId = evId,
+                    idempotencyKey = idempotencyKey,
+                    onSuccess = { showQuickEntry = false },
+                )
             },
         )
     }
@@ -533,8 +560,18 @@ private fun FinancePlusAppRoot(
             state = state,
             onDismiss = { showBusinessCapture = false },
             onSubmit = { kind, cc, cp, date, amt, acc, pay, note ->
-                viewModel.saveBusinessCapture(kind, cc, cp, date, amt, acc, pay, note, state.pendingOcr?.evidenceId)
-                showBusinessCapture = false
+                viewModel.saveBusinessCapture(
+                    kind = kind,
+                    costCenter = cc,
+                    counterparty = cp,
+                    localDate = date,
+                    amountMinor = amt,
+                    accountCode = acc,
+                    paymentAccountCode = pay,
+                    note = note,
+                    evidenceId = state.pendingOcr?.evidenceId,
+                    onSuccess = { showBusinessCapture = false },
+                )
             },
         )
     }
@@ -543,8 +580,9 @@ private fun FinancePlusAppRoot(
         PosCashCountDialog(
             onDismiss = { showPosDialog = false },
             onSubmit = { date, op, sales, ref, oin, oout, phys, note ->
-                viewModel.recordPosCashCount(date, op, sales, ref, oin, oout, phys, note)
-                showPosDialog = false
+                viewModel.recordPosCashCount(date, op, sales, ref, oin, oout, phys, note) {
+                    showPosDialog = false
+                }
             },
         )
     }
@@ -553,8 +591,9 @@ private fun FinancePlusAppRoot(
         StockOpnameDialog(
             onDismiss = { showStockDialog = false },
             onSubmit = { wh, date, sku, name, qty, note ->
-                viewModel.recordStockOpname(wh, date, sku, name, qty, note)
-                showStockDialog = false
+                viewModel.recordStockOpname(wh, date, sku, name, qty, note) {
+                    showStockDialog = false
+                }
             },
         )
     }

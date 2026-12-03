@@ -163,7 +163,7 @@ fun SettingsScreen(
         ) { Text("Hapus Data Ruang Kerja Aktif") }
 
         Text(
-            "FinancePlus Mobile v0.1.0 • Rust Core + SQLite Offline • Tidak terhubung ke rekening bank atau e-filing.",
+            "FinancePlus Mobile v0.1.0 • Rust Core luring. Basis data tersimpan privat di sandbox aplikasi; kunci tanda tangan, lampiran bukti, .fplus, dan .fplusbak terenkripsi ChaCha20-Poly1305 AEAD + Android Keystore. Tidak terhubung ke rekening bank atau e-filing.",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -103,6 +103,7 @@ class FinanceRepository(
         splits: List<FfiSplitAllocation>,
         totalMinor: Long,
         evidenceId: String?,
+        sourceEventId: String = "mob-${UUID.randomUUID()}",
     ): FfiJournalEntry = withIo {
         val entry = getOrOpenEngine(workspaceId).postQuickEntry(
             FfiQuickEntryRequest(
@@ -115,7 +116,7 @@ class FinanceRepository(
                 splits = splits,
                 totalMinor = totalMinor,
                 evidenceId = evidenceId,
-                sourceEventId = "mob-${UUID.randomUUID()}",
+                sourceEventId = sourceEventId,
             ),
         )
         bumpRevision()

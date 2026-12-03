@@ -23,12 +23,12 @@ class FinancePlusComposeTest {
     @Test
     fun offlinePersonalAndBusinessEndToEndFlow() {
         composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithText("Mulai Pembukuan Anda").fetchSemanticsNodes().isNotEmpty() ||
+            composeRule.onAllNodesWithText("Mulai mencatat").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Total Kas & Rekening").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Operasional Perusahaan").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Handle pre-existing Business workspace if re-run on non-wiped emulator
+        // Handle pre-existing Business workspace if re-run on non-wiped device
         if (composeRule.onAllNodesWithText("Operasional Perusahaan").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithContentDescription("Pengaturan").performClick()
             composeRule.onNodeWithText("Tambah Ruang Kerja Baru").performScrollTo().performClick()
@@ -39,10 +39,10 @@ class FinancePlusComposeTest {
         }
 
         // 1. Personal onboarding if fresh install or switched from Business
-        if (composeRule.onAllNodesWithText("Mulai Pembukuan Anda").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Saldo awal (Rp, opsional)").performScrollTo().performTextInput("1000000")
-            composeRule.onNodeWithText("Saldo awal (Rp, opsional)").performImeAction()
-            composeRule.onNodeWithText("Buat Ruang Kerja").performScrollTo().performClick()
+        if (composeRule.onAllNodesWithText("Mulai mencatat").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Saldo awal (opsional)").performScrollTo().performTextInput("1000000")
+            composeRule.onNodeWithText("Saldo awal (opsional)").performImeAction()
+            composeRule.onNodeWithText("Mulai").assertIsDisplayed().performClick()
         }
 
         composeRule.waitUntil(timeoutMillis = 15_000) {
@@ -50,18 +50,29 @@ class FinancePlusComposeTest {
         }
         composeRule.onNodeWithText("Total Kas & Rekening").assertIsDisplayed()
 
-        // 2. Quick Entry expense Rp 50.000
+        // 2. Quick Entry validation guard + expense Rp 50.000
         composeRule.onNodeWithContentDescription("Catat transaksi").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Simpan Transaksi").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Nominal (Rp)").performScrollTo().performTextInput("50000")
+        // Sticky save CTA visible without scrolling
+        composeRule.onNodeWithText("Simpan Transaksi").assertIsDisplayed()
+        composeRule.onNodeWithText("Nominal").performScrollTo().performTextInput("50000")
+
+        // Submitting without Keterangan must preserve sheet + typed nominal and show inline error
+        composeRule.onNodeWithText("Simpan Transaksi").performClick()
+        composeRule.onNodeWithText("Keterangan transaksi wajib diisi.").assertIsDisplayed()
+        composeRule.onNodeWithText("50.000", substring = true).assertExists()
+
         composeRule.onNodeWithText("Keterangan").performScrollTo().performTextInput("Makan siang uji")
         composeRule.onNodeWithText("Keterangan").performImeAction()
-        composeRule.onNodeWithText("Simpan Transaksi").performScrollTo().performClick()
+        composeRule.onNodeWithText("Simpan Transaksi").performClick()
 
-        // 3. Verify transaction, budget, and report tabs
-        composeRule.onNodeWithText("Transaksi").performClick()
+        // 3. Verify transaction, budget, and report tabs with concise labels
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Simpan Transaksi").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("Catatan").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Makan siang uji").fetchSemanticsNodes().isNotEmpty()
         }
@@ -74,7 +85,7 @@ class FinancePlusComposeTest {
         composeRule.onNodeWithText("Laporan Keuangan").assertIsDisplayed()
 
         // 4. Switch via Settings -> New Business Workspace -> POS Cash Count
-        composeRule.onNodeWithText("Ringkasan").performClick()
+        composeRule.onNodeWithText("Beranda").performClick()
         composeRule.onNodeWithContentDescription("Pengaturan").performClick()
         composeRule.onNodeWithText("Tambah Ruang Kerja Baru").performScrollTo().performClick()
 
@@ -82,7 +93,7 @@ class FinancePlusComposeTest {
             composeRule.onAllNodesWithText("Perusahaan").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Perusahaan").performClick()
-        composeRule.onNodeWithText("Buat Ruang Kerja").performScrollTo().performClick()
+        composeRule.onNodeWithText("Mulai").assertIsDisplayed().performClick()
 
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Aksi Cepat Cabang").fetchSemanticsNodes().isNotEmpty()

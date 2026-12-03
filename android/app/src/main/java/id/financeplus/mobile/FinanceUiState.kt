@@ -18,17 +18,22 @@ import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
 import id.financeplus.mobile.core.platform.UserPreferences
 
 enum class PersonalTab(val label: String) {
-    RINGKASAN("Ringkasan"),
-    TRANSAKSI("Transaksi"),
+    RINGKASAN("Beranda"),
+    TRANSAKSI("Catatan"),
     ANGGARAN("Anggaran"),
     LAPORAN("Laporan"),
 }
 
 enum class BusinessTab(val label: String) {
-    RINGKASAN("Ringkasan"),
+    RINGKASAN("Beranda"),
     AKTIVITAS("Aktivitas"),
     DOKUMEN("Dokumen"),
-    TRANSFER("Transfer"),
+    TRANSFER("Sinkron"),
+}
+
+fun resolveSelectedBranchId(previous: String, branches: List<FfiBranchInfo>): String {
+    if (branches.isEmpty()) return previous.ifBlank { "PUSAT" }
+    return branches.firstOrNull { it.id == previous }?.id ?: branches.first().id
 }
 
 data class OcrPendingDraft(

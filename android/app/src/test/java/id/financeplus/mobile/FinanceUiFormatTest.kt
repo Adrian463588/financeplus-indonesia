@@ -1,5 +1,6 @@
 package id.financeplus.mobile
 
+import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
 import id.financeplus.mobile.core.designsystem.BrandPalette
 import id.financeplus.mobile.core.designsystem.ThemeMode
 import id.financeplus.mobile.core.designsystem.formatIdrMinor
@@ -25,5 +26,26 @@ class FinanceUiFormatTest {
         assertTrue(state.captures.isEmpty())
         assertEquals(BrandPalette.EMERALD, state.prefs.palette)
         assertEquals(ThemeMode.SYSTEM, state.prefs.themeMode)
+    }
+
+    @Test
+    fun navigationTabLabels_areConciseForBottomBarAccessibility() {
+        PersonalTab.entries.forEach { tab ->
+            assertTrue("Tab ${tab.label} too long", tab.label.length <= 9)
+        }
+        BusinessTab.entries.forEach { tab ->
+            assertTrue("Tab ${tab.label} too long", tab.label.length <= 9)
+        }
+    }
+
+    @Test
+    fun resolveSelectedBranchId_preservesActiveBranchOrFallsBackSafely() {
+        val branches = listOf(
+            FfiBranchInfo(id = "PUSAT", name = "Kantor Pusat"),
+            FfiBranchInfo(id = "BDG", name = "Cabang Bandung"),
+        )
+        assertEquals("BDG", resolveSelectedBranchId("BDG", branches))
+        assertEquals("PUSAT", resolveSelectedBranchId("MISSING", branches))
+        assertEquals("PUSAT", resolveSelectedBranchId("", emptyList()))
     }
 }

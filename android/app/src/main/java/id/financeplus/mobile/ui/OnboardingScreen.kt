@@ -1,31 +1,35 @@
 package id.financeplus.mobile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Wallet
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,17 +40,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.core.designsystem.AppSpacing
+import id.financeplus.mobile.core.designsystem.CurrencyAmountField
 import id.financeplus.mobile.core.designsystem.ErrorBanner
-import id.financeplus.mobile.core.designsystem.StatusPill
+import id.financeplus.mobile.core.designsystem.PrimaryActionButton
+import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     isBusy: Boolean,
@@ -59,167 +63,197 @@ fun OnboardingScreen(
     var selectedMode by rememberSaveable { mutableStateOf(FfiWorkspaceMode.PERSONAL) }
     var workspaceName by rememberSaveable { mutableStateOf("") }
     var walletName by rememberSaveable { mutableStateOf("Rekening Utama") }
-    var openingBalanceText by rememberSaveable { mutableStateOf("") }
-    val focusManager = LocalFocusManager.current
+    var initialBalanceDigits by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
+    fun submitCreate() {
+        keyboard?.hide()
+        val resolvedName = workspaceName.trim().ifBlank {
+            if (selectedMode == FfiWorkspaceMode.PERSONAL) "Keuangan Pribadi" else "Operasional Perusahaan"
+        }
+        val openingMinor = parseRupiahDigits(initialBalanceDigits) ?: 0L
+        onCreateWorkspace(resolvedName, selectedMode, walletName.trim(), openingMinor)
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                tonalElevation = 0.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(AppSpacing.xs))
+                    PrimaryActionButton(
+                        label = if (isBusy) "Menyiapkan…" else "Mulai",
+                        onClick = ::submitCreate,
+                        loading = isBusy,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = onRestoreBackup,
+                            enabled = !isBusy,
+                            contentPadding = PaddingValues(horizontal = AppSpacing.sm),
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        ) {
+                            Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pulihkan cadangan")
+                        }
+                        if (canCancel) {
+                            TextButton(
+                                onClick = onCancel,
+                                enabled = !isBusy,
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                            ) {
+                                Text("Batal")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
-                .imePadding()
+                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(AppSpacing.screen),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.screen),
+                .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            StatusPill(
-                label = "100% Offline • SQLite Terenkripsi Lokal",
-                icon = Icons.Outlined.Lock,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-
-            Text(
-                text = "Mulai Pembukuan Anda",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Pilih ruang kerja terpisah untuk keuangan pribadi atau pencatatan lapangan perusahaan. Tidak perlu login atau koneksi internet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                Text(
+                    text = "Mulai mencatat",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Pilih ruang kerja luring di perangkat untuk kas pribadi atau cabang.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             if (errorMessage != null) {
                 ErrorBanner(message = errorMessage)
             }
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
-                FilterChip(
+                WorkspaceModeCard(
+                    title = "Pribadi",
+                    subtitle = "Kas & anggaran",
+                    icon = Icons.Outlined.Wallet,
                     selected = selectedMode == FfiWorkspaceMode.PERSONAL,
                     onClick = { selectedMode = FfiWorkspaceMode.PERSONAL },
-                    label = { Text("Pribadi") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null)
-                    },
-                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(1f),
                 )
-                FilterChip(
+                WorkspaceModeCard(
+                    title = "Perusahaan",
+                    subtitle = "POS & cabang",
+                    icon = Icons.Outlined.Business,
                     selected = selectedMode == FfiWorkspaceMode.BUSINESS,
                     onClick = { selectedMode = FfiWorkspaceMode.BUSINESS },
-                    label = { Text("Perusahaan") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Business, contentDescription = null)
-                    },
-                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    modifier = Modifier.weight(1f),
                 )
             }
 
             OutlinedTextField(
                 value = workspaceName,
                 onValueChange = { workspaceName = it },
-                label = {
-                    Text(
-                        if (selectedMode == FfiWorkspaceMode.PERSONAL) {
-                            "Nama ruang kerja (mis. Pribadi)"
-                        } else {
-                            "Nama entitas / cabang (mis. PT Contoh)"
-                        },
-                    )
+                label = { Text("Nama ruang kerja") },
+                placeholder = {
+                    Text(if (selectedMode == FfiWorkspaceMode.PERSONAL) "Contoh: Keuangan Pribadi" else "Contoh: Cabang Jakarta")
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (selectedMode == FfiWorkspaceMode.PERSONAL) {
-                OutlinedTextField(
-                    value = walletName,
-                    onValueChange = { walletName = it },
-                    label = { Text("Nama dompet / rekening awal (opsional)") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = openingBalanceText,
-                    onValueChange = { input ->
-                        openingBalanceText = input.filter { it.isDigit() }
-                    },
-                    label = { Text("Saldo awal (Rp, opsional)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            keyboard?.hide()
-                        },
-                    ),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
+            OutlinedTextField(
+                value = walletName,
+                onValueChange = { walletName = it },
+                label = { Text("Nama rekening awal") },
+                placeholder = { Text("Rekening Utama") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            CurrencyAmountField(
+                digitsValue = initialBalanceDigits,
+                onDigitsChange = { initialBalanceDigits = it },
+                label = "Saldo awal (opsional)",
+                imeAction = ImeAction.Done,
+                onImeAction = { keyboard?.hide() },
+            )
+
+            Text(
+                text = "Data tersimpan privat di perangkat; cadangan .fplusbak dilindungi enkripsi AEAD.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceModeCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 64.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.md, vertical = AppSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column {
+                Text(text = title, style = MaterialTheme.typography.labelLarge)
                 Text(
-                    text = "Mode Perusahaan mencatat draf biaya, kas harian POS, dan stok opname cabang. Posting resmi dan tutup buku tetap berada di aplikasi desktop Windows.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Button(
-                onClick = {
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    val opening = openingBalanceText.toLongOrNull() ?: 0L
-                    val defaultName = if (selectedMode == FfiWorkspaceMode.PERSONAL) {
-                        "Keuangan Pribadi"
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     } else {
-                        "Operasional Perusahaan"
-                    }
-                    onCreateWorkspace(
-                        workspaceName.trim().ifBlank { defaultName },
-                        selectedMode,
-                        walletName.trim(),
-                        opening,
-                    )
-                },
-                enabled = !isBusy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = AppSpacing.minTouchTarget),
-            ) {
-                Text(if (isBusy) "Menyiapkan…" else "Buat Ruang Kerja")
-            }
-
-            OutlinedButton(
-                onClick = onRestoreBackup,
-                enabled = !isBusy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = AppSpacing.minTouchTarget),
-            ) {
-                Icon(Icons.Outlined.UploadFile, contentDescription = null)
-                Spacer(modifier = Modifier.padding(4.dp))
-                Text("Pulihkan Cadangan Terenkripsi (.fplusbak)")
-            }
-
-            if (canCancel) {
-                TextButton(
-                    onClick = onCancel,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .heightIn(min = AppSpacing.minTouchTarget),
-                ) {
-                    Text("Kembali ke ruang kerja aktif")
-                }
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
             }
         }
     }

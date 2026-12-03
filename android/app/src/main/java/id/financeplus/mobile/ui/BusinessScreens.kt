@@ -3,7 +3,10 @@ package id.financeplus.mobile.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
@@ -150,32 +156,47 @@ fun BusinessHomeScreen(
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    val fontScale = LocalDensity.current.fontScale
                     Text("Angka Resmi Desktop (Terposting)", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                        BentoMetricCard(
-                            title = "Kas Resmi",
-                            valueText = formatIdrMinor(snap.cashMinor),
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        BentoMetricCard(
-                            title = "Laba Periode",
-                            valueText = formatIdrMinor(snap.profitMinor),
-                            accentColor = semantic.income,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                        BentoMetricCard(
-                            title = "Piutang (AR)",
-                            valueText = formatIdrMinor(snap.arMinor),
-                            modifier = Modifier.weight(1f),
-                        )
-                        BentoMetricCard(
-                            title = "Utang (AP)",
-                            valueText = formatIdrMinor(snap.apMinor),
-                            modifier = Modifier.weight(1f),
-                        )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val twoCol = maxWidth >= 300.dp && fontScale < 1.6f
+                        if (twoCol) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                    BentoMetricCard(
+                                        title = "Kas Resmi",
+                                        valueText = formatIdrMinor(snap.cashMinor),
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    BentoMetricCard(
+                                        title = "Laba Periode",
+                                        valueText = formatIdrMinor(snap.profitMinor),
+                                        accentColor = semantic.income,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                    BentoMetricCard(
+                                        title = "Piutang (AR)",
+                                        valueText = formatIdrMinor(snap.arMinor),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    BentoMetricCard(
+                                        title = "Utang (AP)",
+                                        valueText = formatIdrMinor(snap.apMinor),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                BentoMetricCard("Kas Resmi", formatIdrMinor(snap.cashMinor), accentColor = MaterialTheme.colorScheme.primary)
+                                BentoMetricCard("Laba Periode", formatIdrMinor(snap.profitMinor), accentColor = semantic.income)
+                                BentoMetricCard("Piutang (AR)", formatIdrMinor(snap.arMinor))
+                                BentoMetricCard("Utang (AP)", formatIdrMinor(snap.apMinor))
+                            }
+                        }
                     }
                 }
             }
@@ -448,7 +469,7 @@ fun TransferDataScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BusinessCaptureSheet(
     state: FinanceUiState,
@@ -471,24 +492,34 @@ fun BusinessCaptureSheet(
     var amountText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val captureSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = captureSheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(AppSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
             Text("Catat Capture Cabang (${state.selectedBranchId})", style = MaterialTheme.typography.titleLarge)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
                 listOf(
                     FfiCaptureKind.EXPENSE to "Biaya",
                     FfiCaptureKind.REIMBURSEMENT to "Reimbursement",
                     FfiCaptureKind.REVENUE to "Penerimaan",
                     FfiCaptureKind.INVOICE_DRAFT to "Draf Faktur",
                 ).forEach { (k, lbl) ->
-                    FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(lbl) })
+                    FilterChip(
+                        selected = kind == k,
+                        onClick = { kind = k },
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        label = { Text(lbl) },
+                    )
                 }
             }
             OutlinedTextField(value = counterparty, onValueChange = { counterparty = it }, label = { Text("Pemasok / Karyawan / Pelanggan") }, singleLine = true, modifier = Modifier.fillMaxWidth())

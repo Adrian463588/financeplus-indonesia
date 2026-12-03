@@ -48,6 +48,9 @@ class FinanceViewModel(
     )
     val uiState: StateFlow<FinanceUiState> = _uiState.asStateFlow()
 
+    @Volatile
+    private var loadedWorkspaceId: String? = null
+
     init {
         viewModelScope.launch {
             prefsRepo.preferences.collectLatest { prefs ->
@@ -58,6 +61,7 @@ class FinanceViewModel(
                     )
                 }
                 if (prefs.activeWorkspaceId.isBlank()) {
+                    loadedWorkspaceId = null
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -65,11 +69,19 @@ class FinanceViewModel(
                             workspace = null,
                         )
                     }
-                } else {
+                } else if (
+                    loadedWorkspaceId != prefs.activeWorkspaceId &&
+                    _uiState.value.workspace?.id != prefs.activeWorkspaceId
+                ) {
+                    loadedWorkspaceId = prefs.activeWorkspaceId
                     loadWorkspaceData(prefs.activeWorkspaceId)
                 }
             }
         }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
     }
 
     fun unlock() {
@@ -106,6 +118,7 @@ class FinanceViewModel(
                         openingDate = today,
                     )
                 }
+                loadedWorkspaceId = ws.id
                 prefsRepo.setActiveWorkspace(ws.id, if (mode == FfiWorkspaceMode.PERSONAL) "personal" else "business")
                 loadWorkspaceData(ws.id)
                 _uiState.update { it.copy(needsOnboarding = false) }
@@ -117,6 +130,7 @@ class FinanceViewModel(
         viewModelScope.launch {
             runAction {
                 val ws = repo.openExisting(workspaceId)
+                loadedWorkspaceId = ws.id
                 prefsRepo.setActiveWorkspace(
                     ws.id,
                     if (ws.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business",
@@ -163,8 +177,12 @@ class FinanceViewModel(
         splits: List<FfiSplitAllocation>,
         totalMinor: Long,
         evidenceId: String?,
+        idempotencyKey: String? = null,
+        onSuccess: () -> Unit = {},
     ) {
-        val wsId = _uiState.value.workspace?.id ?: return
+        val current = _uiState.value
+        val wsId = current.workspace?.id ?: return
+        if (current.isBusy) return
         viewModelScope.launch {
             runAction {
                 repo.postQuickEntry(
@@ -178,9 +196,11 @@ class FinanceViewModel(
                     splits = splits,
                     totalMinor = totalMinor,
                     evidenceId = evidenceId,
+                    sourceEventId = idempotencyKey ?: "mob-${UUID.randomUUID()}",
                 )
                 loadWorkspaceData(wsId)
                 _uiState.update { it.copy(pendingOcr = null, statusBanner = "Transaksi tersimpan ke buku besar") }
+                onSuccess()
             }
         }
     }
@@ -331,9 +351,11 @@ class FinanceViewModel(
         paymentAccountCode: String,
         note: String,
         evidenceId: String?,
+        onSuccess: () -> Unit = {},
     ) {
         val state = _uiState.value
         val wsId = state.workspace?.id ?: return
+        if (state.isBusy) return
         viewModelScope.launch {
             runAction {
                 repo.saveBusinessCapture(
@@ -351,6 +373,7 @@ class FinanceViewModel(
                 )
                 loadWorkspaceData(wsId)
                 _uiState.update { it.copy(pendingOcr = null, statusBanner = "Capture bisnis disimpan (status: reviewed)") }
+                onSuccess()
             }
         }
     }
@@ -364,9 +387,11 @@ class FinanceViewModel(
         otherOutMinor: Long,
         physicalCountMinor: Long,
         note: String,
+        onSuccess: () -> Unit = {},
     ) {
         val state = _uiState.value
         val wsId = state.workspace?.id ?: return
+        if (state.isBusy) return
         viewModelScope.launch {
             runAction {
                 val res = repo.recordPosCashCount(
@@ -385,6 +410,7 @@ class FinanceViewModel(
                 _uiState.update {
                     it.copy(statusBanner = "Kas harian dicatat (selisih: ${res.varianceMinor})")
                 }
+                onSuccess()
             }
         }
     }
@@ -396,9 +422,11 @@ class FinanceViewModel(
         itemName: String,
         countedQtyMilli: Long,
         note: String,
+        onSuccess: () -> Unit = {},
     ) {
         val state = _uiState.value
         val wsId = state.workspace?.id ?: return
+        if (state.isBusy) return
         viewModelScope.launch {
             runAction {
                 repo.recordStockOpname(
@@ -413,6 +441,7 @@ class FinanceViewModel(
                 )
                 loadWorkspaceData(wsId)
                 _uiState.update { it.copy(statusBanner = "Stok opname dicatat sebagai bukti cabang") }
+                onSuccess()
             }
         }
     }
@@ -523,6 +552,7 @@ class FinanceViewModel(
                     }
                     val restoredId = repo.restoreBackup(passphrase, temp)
                     val ws = repo.openExisting(restoredId)
+                    loadedWorkspaceId = ws.id
                     prefsRepo.setActiveWorkspace(
                         ws.id,
                         if (ws.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business",
@@ -541,6 +571,7 @@ class FinanceViewModel(
         viewModelScope.launch {
             runAction {
                 repo.deleteWorkspaceData(wsId)
+                loadedWorkspaceId = null
                 prefsRepo.clearAll()
                 _uiState.update {
                     FinanceUiState(
@@ -624,7 +655,7 @@ class FinanceViewModel(
                         evidenceList = evidence,
                         report = report,
                         branches = branches,
-                        selectedBranchId = branches.firstOrNull()?.id ?: "PUSAT",
+                        selectedBranchId = resolveSelectedBranchId(it.selectedBranchId, branches),
                         captures = captures,
                         posCounts = pos,
                         stockItems = stock,
