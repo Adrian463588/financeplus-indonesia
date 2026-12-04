@@ -86,6 +86,7 @@ class FinancePlusLayoutTest {
         reportList.performScrollToNode(hasText("Makan & Minum"))
         composeRule.onNodeWithText("Makan & Minum").assertIsDisplayed()
         composeRule.onNodeWithText("Rp 79.500").assertIsDisplayed()
+        composeRule.onNodeWithText("Arus periode", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("6100", substring = true).assertDoesNotExist()
     }
 }

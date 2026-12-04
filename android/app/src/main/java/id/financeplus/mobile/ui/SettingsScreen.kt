@@ -118,20 +118,19 @@ fun SettingsScreen(
 
         HorizontalDivider()
         Text("Ruang kerja", style = MaterialTheme.typography.titleMedium)
-        state.prefs.knownWorkspaces.forEach { wsId ->
-            val isCurrent = wsId == state.workspace?.id
-            OutlinedButton(
-                onClick = { if (!isCurrent) onSwitchWorkspace(wsId) },
-                enabled = !isCurrent,
-                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-            ) {
-                Text(if (isCurrent) "Aktif · ${state.workspace?.name.orEmpty()}" else wsId)
-            }
+        state.workspace?.let { workspace ->
+            Text("Aktif · ${workspace.name}", style = MaterialTheme.typography.bodyMedium)
         }
         Button(
             onClick = onNewWorkspace,
             modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) { Text("Tambah Ruang Kerja Baru") }
+        state.prefs.knownWorkspaces.filterNot { it == state.workspace?.id }.forEach { wsId ->
+            OutlinedButton(
+                onClick = { onSwitchWorkspace(wsId) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+            ) { Text(wsId) }
+        }
 
         HorizontalDivider()
         Text("Cadangan terenkripsi", style = MaterialTheme.typography.titleMedium)

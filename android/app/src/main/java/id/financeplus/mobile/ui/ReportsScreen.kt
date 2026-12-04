@@ -148,11 +148,13 @@ fun ReportsScreen(
                     Box(Modifier.size(8.dp).background(marker, CircleShape))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(row.accountName, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Arus periode · ${visibleIdr(row.netFlowMinor, hidden)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (!hidden && row.netFlowMinor != row.endingBalanceMinor) {
+                            Text(
+                                "Arus periode · ${visibleIdr(row.netFlowMinor, hidden)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     Text(
                         visibleIdr(row.endingBalanceMinor, hidden),
@@ -166,8 +168,8 @@ fun ReportsScreen(
         }
 
         item {
-            Text("Ekspor laporan", style = MaterialTheme.typography.titleMedium)
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Text("Ekspor laporan", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Button(
                         onClick = onExportPdf,
