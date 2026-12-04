@@ -1,13 +1,17 @@
 package id.financeplus.mobile.core.designsystem
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,7 +40,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,10 +48,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -136,7 +145,7 @@ fun AppTopBar(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
+                maxLines = if (LocalDensity.current.fontScale < 1.4f) 2 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
@@ -252,8 +261,10 @@ fun TransactionListItem(
     modifier: Modifier = Modifier,
     iconTint: Color = MaterialTheme.colorScheme.primary,
     amountColor: Color = MaterialTheme.colorScheme.onSurface,
+    amountPrefix: String = "",
     onClick: (() -> Unit)? = null,
 ) {
+    val fontScale = LocalDensity.current.fontScale
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -288,28 +299,28 @@ fun TransactionListItem(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = if (fontScale >= 1.4f) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = if (fontScale >= 1.4f) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
-                text = if (hideAmount) "Rp •••" else formatIdrMinor(amountMinor),
+                text = if (hideAmount) "Rp •••" else amountPrefix + formatIdrMinor(amountMinor),
                 style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(0.72f),
                 color = amountColor,
-                maxLines = 1,
+                textAlign = TextAlign.End,
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> PeriodSelector(
     options: List<Pair<T, String>>,
@@ -317,10 +328,9 @@ fun <T> PeriodSelector(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
     ) {
         options.forEach { (value, label) ->
             val isSelected = value == selected
@@ -328,7 +338,10 @@ fun <T> PeriodSelector(
                 selected = isSelected,
                 onClick = { onSelect(value) },
                 modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                shape = MaterialTheme.shapes.small,
+                border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
@@ -354,13 +367,21 @@ fun PrimaryActionButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed = interactionSource.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed.value) 0.98f else 1f, tween(MotionTokens.fastMs), label = "press")
     Button(
         onClick = onClick,
+        interactionSource = interactionSource,
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.small,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = AppSpacing.minTouchTarget),
+            .heightIn(min = AppSpacing.minTouchTarget)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            },
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -393,45 +414,48 @@ fun AppEmptyState(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.screen),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            if (fontScale < 1.5f) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-                    contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+            ) {
+                if (fontScale < 1.5f) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Inbox,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Inbox,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (!actionLabel.isNullOrBlank() && onAction != null) {
-                OutlinedButton(
+                TextButton(
                     onClick = onAction,
                     modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
@@ -632,5 +656,69 @@ fun ErrorBanner(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun FinancePanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(AppSpacing.screen),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun FinanceProgress(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+) {
+    val target = progress.coerceIn(0f, 1f)
+    val fill = animateFloatAsState(target, tween(MotionTokens.containerMs), label = "progress")
+    Box(
+        modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f) },
+    ) {
+        val fraction = if (animate) fill.value else target
+        Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(CircleShape).background(color))
+    }
+}
+
+@Composable
+fun FinanceMetricStrip(metrics: List<Pair<String, String>>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 88.dp * metrics.size && LocalDensity.current.fontScale < 1.4f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                metrics.forEach { (label, value) ->
+                    FinanceMetric(label, value, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                metrics.forEach { (label, value) -> FinanceMetric(label, value) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinanceMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
     }
 }

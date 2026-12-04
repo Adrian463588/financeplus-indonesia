@@ -22,6 +22,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("isolatedQa").orNull == "true") {
+                applicationIdSuffix = ".qa"
+            }
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")

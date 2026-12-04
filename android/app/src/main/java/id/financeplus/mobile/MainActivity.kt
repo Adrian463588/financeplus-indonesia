@@ -1,5 +1,6 @@
 package id.financeplus.mobile
 
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -160,6 +160,7 @@ private fun FinancePlusAppRoot(
 
     var pendingPassphrase by remember { mutableStateOf("") }
     var pendingRestoreDialog by remember { mutableStateOf(false) }
+    var showBusinessImport by rememberSaveable { mutableStateOf(false) }
     var pendingPersonalFplusDialog by remember { mutableStateOf(false) }
     var showCameraCapture by remember { mutableStateOf(false) }
 
@@ -208,6 +209,11 @@ private fun FinancePlusAppRoot(
     val importFplusLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.importFplusFromUri(context, uri, pendingPassphrase) }
+
+    val importBusinessPackage: (String) -> Unit = { passphrase ->
+        pendingPassphrase = passphrase
+        importFplusLauncher.launch(arrayOf("*/*"))
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -391,20 +397,9 @@ private fun FinancePlusAppRoot(
                 WindowInsets.safeDrawing
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                if (showNav) {
-                    FloatingActionButton(
-                        onClick = {
-                            viewModel.clearError()
-                            if (isBusiness) showBusinessCapture = true else showQuickEntry = true
-                        },
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi")
-                    }
-                }
-            },
+            containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
-            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (state.isBusy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
@@ -456,6 +451,7 @@ private fun FinancePlusAppRoot(
                             state = state,
                             onSelectBranch = viewModel::selectBranch,
                             onOpenCapture = { showBusinessCapture = true },
+                            onOpenImport = { showBusinessImport = true },
                             onOpenPosCount = { showPosDialog = true },
                             onOpenStockOpname = { showStockDialog = true },
                             onOpenSettings = { showSettings = true },
@@ -477,10 +473,7 @@ private fun FinancePlusAppRoot(
                                 pendingPassphrase = pass
                                 exportBusinessFplusLauncher.launch("capture-${state.workspace.id}.fplus")
                             },
-                            onImportFplus = { pass ->
-                                pendingPassphrase = pass
-                                importFplusLauncher.launch(arrayOf("*/*"))
-                            },
+                            onImportFplus = importBusinessPackage,
                             onExportCsv = { exportLedgerCsvLauncher.launch("jurnal-${state.workspace.id}.csv") },
                             onExportPdf = { exportPdfLauncher.launch("laporan-${state.workspace.id}.pdf") },
                         )
@@ -598,6 +591,17 @@ private fun FinancePlusAppRoot(
         )
     }
 
+    if (showBusinessImport) {
+        PassphrasePromptDialog(
+            title = "Impor file .fplus",
+            onDismiss = { showBusinessImport = false },
+            onConfirm = { pass ->
+                showBusinessImport = false
+                importBusinessPackage(pass)
+            },
+        )
+    }
+
     if (pendingPersonalFplusDialog) {
         PassphrasePromptDialog(
             title = "Ekspor Buku Besar Pribadi (.fplus)",
@@ -639,7 +643,8 @@ private fun PassphrasePromptDialog(
             OutlinedTextField(
                 value = pass,
                 onValueChange = { pass = it },
-                label = { Text("Kata sandi enkripsi (min 6 karakter)") },
+                label = { Text("Kata sandi paket (min. 6 karakter)") },
+                visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

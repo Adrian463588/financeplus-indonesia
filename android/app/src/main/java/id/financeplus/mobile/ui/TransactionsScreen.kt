@@ -14,11 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -41,9 +40,6 @@ import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.AppTopBar
-import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
-import id.financeplus.mobile.core.designsystem.TransactionListItem
-import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 
 @Composable
@@ -53,7 +49,7 @@ fun TransactionsScreen(
     onReverseJournal: (journalId: String, reason: String) -> Unit,
     onOpenQuickEntry: () -> Unit,
 ) {
-    val semantic = LocalFinanceSemanticColors.current
+    val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
     var selectedJournal by remember { mutableStateOf<FfiJournalEntry?>(null) }
     var reverseTarget by remember { mutableStateOf<FfiJournalEntry?>(null) }
     var reverseReason by rememberSaveable { mutableStateOf("") }
@@ -61,7 +57,14 @@ fun TransactionsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = "Catatan Transaksi",
-            subtitle = "${state.journals.size} entri buku besar",
+            subtitle = "${state.journals.size} transaksi",
+            actions = {
+                if (state.journals.isNotEmpty() || state.searchQuery.isNotBlank()) {
+                    IconButton(onClick = onOpenQuickEntry) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi")
+                    }
+                }
+            },
             modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
         )
 
@@ -88,13 +91,13 @@ fun TransactionsScreen(
         if (state.journals.isEmpty()) {
             Box(modifier = Modifier.padding(AppSpacing.screen)) {
                 AppEmptyState(
-                    title = if (state.searchQuery.isBlank()) "Buku besar masih kosong" else "Tidak ada hasil cocok",
+                    title = if (state.searchQuery.isBlank()) "Belum ada transaksi" else "Tidak ada hasil cocok",
                     description = if (state.searchQuery.isBlank()) {
-                        "Belum ada jurnal tercatat pada ruang kerja ini."
+                        "Catat pemasukan, pengeluaran, atau transfer pertama."
                     } else {
                         "Coba ubah kata kunci pencarian."
                     },
-                    actionLabel = if (state.searchQuery.isBlank()) "Catat" else null,
+                    actionLabel = if (state.searchQuery.isBlank()) "Catat transaksi" else null,
                     onAction = if (state.searchQuery.isBlank()) onOpenQuickEntry else null,
                 )
             }
@@ -106,7 +109,7 @@ fun TransactionsScreen(
                     start = AppSpacing.screen,
                     top = AppSpacing.xs,
                     end = AppSpacing.screen,
-                    bottom = 96.dp,
+                    bottom = AppSpacing.listEnd,
                 ),
             ) {
                 grouped.forEach { (date, itemsForDate) ->
@@ -119,14 +122,10 @@ fun TransactionsScreen(
                         )
                     }
                     items(itemsForDate, key = { it.id }) { journal ->
-                        val isReversal = journal.reversalOf != null
-                        TransactionListItem(
-                            title = journal.note,
-                            subtitle = if (isReversal) "Jurnal pembalik • ${journal.status}" else journal.status,
-                            amountMinor = journal.totalMinor,
+                        JournalListRow(
+                            journal = journal,
+                            accounts = accounts,
                             hideAmount = state.prefs.hideBalances,
-                            icon = if (journal.evidenceId != null) Icons.AutoMirrored.Outlined.ReceiptLong else Icons.Outlined.SwapHoriz,
-                            iconTint = if (isReversal) semantic.warning else MaterialTheme.colorScheme.primary,
                             onClick = { selectedJournal = journal },
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -143,17 +142,17 @@ fun TransactionsScreen(
             title = { Text("Detail Jurnal") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                    Text("${formatIndonesianDate(j.localDate)} • ${j.note}", style = MaterialTheme.typography.titleMedium)
+                    Text("${formatIndonesianDate(j.localDate)} · ${j.note}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Status: ${j.status} • Total: ${formatIdrMinor(j.totalMinor)}",
+                        "${journalStatusLabel(j.status)} · ${visibleIdr(j.totalMinor, state.prefs.hideBalances)}",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     )
                     if (j.reversalOf != null) {
-                        Text("Membalik jurnal: ${j.reversalOf}", color = MaterialTheme.colorScheme.primary)
+                        Text("Koreksi transaksi sebelumnya", color = MaterialTheme.colorScheme.primary)
                     }
                     if (linkedEvidence != null) {
                         Text(
-                            "Lampiran terenkripsi ChaCha20: ${linkedEvidence.vendor.ifBlank { linkedEvidence.mime }} (SHA-256 ${linkedEvidence.sha256.take(10)}…)",
+                            linkedEvidence.vendor.ifBlank { "Lampiran tersimpan" },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -164,9 +163,9 @@ fun TransactionsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Akun ${line.accountCode}", style = MaterialTheme.typography.bodyMedium)
+                            Text(accounts[line.accountCode]?.name ?: "Akun ${line.accountCode}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             Text(
-                                if (line.debitMinor > 0) "Dr ${formatIdrMinor(line.debitMinor)}" else "Cr ${formatIdrMinor(line.creditMinor)}",
+                                if (line.debitMinor > 0) "Debit ${visibleIdr(line.debitMinor, state.prefs.hideBalances)}" else "Kredit ${visibleIdr(line.creditMinor, state.prefs.hideBalances)}",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             )
                         }
@@ -204,7 +203,7 @@ fun TransactionsScreen(
             title = { Text("Konfirmasi Jurnal Pembalik") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text("Jurnal terposting bersifat permanen. Pembalik akan membuat jurnal koreksi sebesar ${formatIdrMinor(target.totalMinor)}.")
+                    Text("Catatan asli akan tetap tersimpan. Buat koreksi sebesar ${visibleIdr(target.totalMinor, state.prefs.hideBalances)}.")
                     OutlinedTextField(
                         value = reverseReason,
                         onValueChange = { reverseReason = it },

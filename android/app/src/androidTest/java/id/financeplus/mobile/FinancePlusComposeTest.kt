@@ -1,6 +1,8 @@
 package id.financeplus.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -51,7 +53,7 @@ class FinancePlusComposeTest {
         composeRule.onNodeWithText("Total Kas & Rekening").assertIsDisplayed()
 
         // 2. Quick Entry validation guard + expense Rp 50.000
-        composeRule.onNodeWithContentDescription("Catat transaksi").performClick()
+        composeRule.onNodeWithText("Catat transaksi").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Simpan Transaksi").fetchSemanticsNodes().isNotEmpty()
         }
@@ -76,13 +78,24 @@ class FinancePlusComposeTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Makan siang uji").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Makan siang uji").assertIsDisplayed()
+        composeRule.onNodeWithText("Makan siang uji").assertIsDisplayed().assertTextContains("- Rp 50.000")
+        composeRule.onNodeWithText("Makan siang uji").assertTextContains("Tercatat", substring = true)
+        composeRule.onNodeWithText("posted").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Beranda").performClick()
+        composeRule.onNodeWithContentDescription("Dompet & Rekening").performClick()
+        composeRule.onNodeWithText("Kekayaan Bersih").assertIsDisplayed()
+        composeRule.onNodeWithText("Kas & Bank").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
 
         composeRule.onNodeWithText("Anggaran").performClick()
         composeRule.onNodeWithText("Anggaran Bulanan").assertIsDisplayed()
 
         composeRule.onNodeWithText("Laporan").performClick()
         composeRule.onNodeWithText("Laporan Keuangan").assertIsDisplayed()
+        composeRule.onNodeWithText("Catat transaksi").assertDoesNotExist()
+        composeRule.onNodeWithText("Tahunan").performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithText("Arus Bersih").assertIsDisplayed()
 
         // 4. Switch via Settings -> New Business Workspace -> POS Cash Count
         composeRule.onNodeWithText("Beranda").performClick()
@@ -98,11 +111,18 @@ class FinancePlusComposeTest {
         composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Aksi Cepat Cabang").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Impor file .fplus").performScrollTo().performClick()
+        composeRule.onNodeWithText("Kata sandi paket (min. 6 karakter)").assertIsDisplayed()
+        composeRule.onNodeWithText("Batal").performClick()
+        composeRule.onNodeWithText("Dokumen").performClick()
+        composeRule.onNodeWithText("Belum ada dokumen").assertIsDisplayed()
+        composeRule.onNodeWithText("Ambil foto").assertIsDisplayed()
+        composeRule.onNodeWithText("Beranda").performClick()
         composeRule.onNodeWithText("Kas Harian POS").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Simpan Hitungan").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Selisih (Variance)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Selisih:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Simpan Hitungan").performClick()
 
         composeRule.onNodeWithText("Aktivitas").performClick()

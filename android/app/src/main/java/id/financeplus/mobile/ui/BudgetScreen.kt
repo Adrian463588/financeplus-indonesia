@@ -7,29 +7,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
@@ -50,11 +41,12 @@ import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.AppTopBar
 import id.financeplus.mobile.core.designsystem.CurrencyAmountField
+import id.financeplus.mobile.core.designsystem.FinanceProgress
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
-import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 import java.time.LocalDate
+import kotlin.math.roundToLong
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -86,7 +78,7 @@ fun BudgetAndGoalsScreen(
             start = AppSpacing.screen,
             top = AppSpacing.sm,
             end = AppSpacing.screen,
-            bottom = 96.dp,
+            bottom = AppSpacing.listEnd,
         ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
@@ -103,14 +95,12 @@ fun BudgetAndGoalsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Anggaran Bulanan", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(
-                    onClick = { showBudgetDialog = true },
-                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Atur")
+                Text("Anggaran Bulanan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (state.budgets.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showBudgetDialog = true },
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("Atur") }
                 }
             }
         }
@@ -119,14 +109,14 @@ fun BudgetAndGoalsScreen(
             item {
                 AppEmptyState(
                     title = "Belum ada batas anggaran",
-                    description = "Tetapkan batas bulanan per kategori untuk memantau arus keluar.",
-                    actionLabel = "Tambah",
+                    description = "Tetapkan batas pengeluaran bulanan untuk tiap kategori.",
+                    actionLabel = "Tambah anggaran",
                     onAction = { showBudgetDialog = true },
                 )
             }
         } else {
             items(state.budgets, key = { it.id }) { b ->
-                val ratio = if (b.limitMinor > 0) (b.spentMinor.toFloat() / b.limitMinor.toFloat()).coerceIn(0f, 1f) else 0f
+                val ratio = if (b.limitMinor > 0) b.spentMinor.toDouble() / b.limitMinor else 0.0
                 val remaining = b.limitMinor - b.spentMinor
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -143,26 +133,37 @@ fun BudgetAndGoalsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(b.categoryName, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Sisa ${formatIdrMinor(remaining)}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                color = if (remaining < 0L) semantic.expense else semantic.income,
+                                b.categoryName,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (!state.prefs.hideBalances) {
+                                Text(
+                                    "${(ratio * 100).roundToLong()}%",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = if (remaining < 0L) semantic.expense else semantic.income,
+                                )
+                            }
+                        }
+                        if (!state.prefs.hideBalances) {
+                            FinanceProgress(
+                                progress = ratio.toFloat(),
+                                color = if (remaining < 0L) semantic.expense else MaterialTheme.colorScheme.primary,
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { ratio },
-                            color = if (remaining < 0L) semantic.expense else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(MaterialTheme.shapes.small),
-                        )
                         Text(
-                            "Terpakai ${formatIdrMinor(b.spentMinor)} dari ${formatIdrMinor(b.limitMinor)}",
+                            "Terpakai ${visibleIdr(b.spentMinor, state.prefs.hideBalances)} dari ${visibleIdr(b.limitMinor, state.prefs.hideBalances)}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (remaining < 0L && !state.prefs.hideBalances) {
+                            Text(
+                                "Melebihi anggaran",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = semantic.expense,
+                            )
+                        }
                     }
                 }
             }
@@ -174,15 +175,11 @@ fun BudgetAndGoalsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Target Tabungan", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(
+                Text("Target Tabungan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(
                     onClick = { showGoalDialog = true },
                     modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                ) {
-                    Icon(Icons.Outlined.Savings, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Tambah")
-                }
+                ) { Text("Tambah") }
             }
         }
         items(state.goals, key = { it.id }) { g ->
@@ -191,17 +188,13 @@ fun BudgetAndGoalsScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(g.name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "${formatIdrMinor(g.currentMinor)} / ${formatIdrMinor(g.targetMinor)}",
+                        "${visibleIdr(g.currentMinor, state.prefs.hideBalances)} / ${visibleIdr(g.targetMinor, state.prefs.hideBalances)}",
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { pct },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(MaterialTheme.shapes.small),
-                )
+                if (!state.prefs.hideBalances) {
+                    FinanceProgress(pct, MaterialTheme.colorScheme.primary)
+                }
             }
         }
 
@@ -219,10 +212,10 @@ fun BudgetAndGoalsScreen(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 ) {
                     Icon(Icons.Outlined.CreditCard, contentDescription = null)
-                    Text("${liab.code} • ${liab.name}")
+                    Text(liab.name, modifier = Modifier.weight(1f, fill = false))
                 }
                 Text(
-                    formatIdrMinor(liab.balanceMinor),
+                    visibleIdr(liab.balanceMinor, state.prefs.hideBalances),
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
@@ -235,15 +228,11 @@ fun BudgetAndGoalsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Pengingat Tagihan", style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(
+                    Text("Pengingat Tagihan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(
                         onClick = { showReminderDialog = true },
                         modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                    ) {
-                        Icon(Icons.Outlined.NotificationsNone, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Buat")
-                    }
+                    ) { Text("Buat") }
                 }
                 Text(
                     "Pengingat hanya menampilkan jadwal jatuh tempo; transaksi tetap memerlukan konfirmasi manual.",
@@ -266,7 +255,7 @@ fun BudgetAndGoalsScreen(
                     )
                 }
                 Text(
-                    formatIdrMinor(rem.amountMinor),
+                    visibleIdr(rem.amountMinor, state.prefs.hideBalances),
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
