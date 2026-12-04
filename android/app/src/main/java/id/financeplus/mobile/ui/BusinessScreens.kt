@@ -1,8 +1,9 @@
 package id.financeplus.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,13 +23,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -37,8 +45,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -60,18 +69,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureState
 import id.financeplus.mobile.core.designsystem.AppSpacing
+import id.financeplus.mobile.core.designsystem.AppTopBar
 import id.financeplus.mobile.core.designsystem.BentoMetricCard
-import id.financeplus.mobile.core.designsystem.EmptyStateCard
+import id.financeplus.mobile.core.designsystem.FinanceMetricStrip
+import id.financeplus.mobile.core.designsystem.FinancePanel
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
 import id.financeplus.mobile.core.designsystem.StatusPill
 import id.financeplus.mobile.core.designsystem.formatIdrMinor
+import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import java.time.LocalDate
 
 @Composable
@@ -79,16 +94,19 @@ fun BusinessHomeScreen(
     state: FinanceUiState,
     onSelectBranch: (String) -> Unit,
     onOpenCapture: () -> Unit,
+    onOpenImport: () -> Unit,
     onOpenPosCount: () -> Unit,
     onOpenStockOpname: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val semantic = LocalFinanceSemanticColors.current
     val snap = state.snapshot
-    val pendingCount = state.captures.count {
-        it.state == FfiCaptureState.DRAFT || it.state == FfiCaptureState.REVIEWED ||
-            it.state == FfiCaptureState.QUEUED || it.state == FfiCaptureState.EXPORTED
-    }
+    val hidden = state.prefs.hideBalances
+    var branchMenu by remember { mutableStateOf(false) }
+    val pendingStates = setOf(FfiCaptureState.DRAFT, FfiCaptureState.REVIEWED, FfiCaptureState.QUEUED, FfiCaptureState.EXPORTED)
+    val pendingCount = state.captures.count { it.branchId == state.selectedBranchId && it.state in pendingStates }
+    val posCount = state.posCounts.count { it.branchId == state.selectedBranchId }
+    val stockCount = state.stockItems.count { it.branchId == state.selectedBranchId }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -96,7 +114,7 @@ fun BusinessHomeScreen(
             start = AppSpacing.screen,
             top = AppSpacing.screen,
             end = AppSpacing.screen,
-            bottom = 96.dp,
+            bottom = AppSpacing.listEnd,
         ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
@@ -113,9 +131,9 @@ fun BusinessHomeScreen(
                     )
                     Text(
                         text = if (snap != null) {
-                            "Snapshot resmi per ${snap.asOfUtc.take(10)} (Rev #${snap.ledgerRevision})"
+                            "Laporan desktop per ${formatIndonesianDate(snap.asOfUtc.take(10))}"
                         } else {
-                            "Belum ada snapshot desktop terverifikasi"
+                            "Kelola catatan dan kas cabang"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -130,71 +148,34 @@ fun BusinessHomeScreen(
             }
         }
 
-        if (state.branches.isNotEmpty()) {
+        val branch = state.branches.firstOrNull { it.id == state.selectedBranchId }
+        if (branch != null) {
             item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                ) {
-                    state.branches.forEach { b ->
-                        FilterChip(
-                            selected = state.selectedBranchId == b.id,
-                            onClick = { onSelectBranch(b.id) },
-                            label = { Text("${b.id} • ${b.name}") },
+                if (state.branches.size == 1) {
+                    StatusPill(
+                        label = branch.name,
+                        icon = Icons.Outlined.Business,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                } else {
+                    Box {
+                        OutlinedButton(
+                            onClick = { branchMenu = true },
                             modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            if (snap == null) {
-                EmptyStateCard(
-                    title = "Menunggu Paket Referensi Desktop",
-                    description = "Impor berkas .fplus dari FinancePlus Windows untuk menampilkan angka buku besar resmi perusahaan. Anda tetap dapat mencatat draf biaya atau kas harian offline.",
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    val fontScale = LocalDensity.current.fontScale
-                    Text("Angka Resmi Desktop (Terposting)", style = MaterialTheme.typography.titleMedium)
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val twoCol = maxWidth >= 300.dp && fontScale < 1.6f
-                        if (twoCol) {
-                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                                    BentoMetricCard(
-                                        title = "Kas Resmi",
-                                        valueText = formatIdrMinor(snap.cashMinor),
-                                        accentColor = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    BentoMetricCard(
-                                        title = "Laba Periode",
-                                        valueText = formatIdrMinor(snap.profitMinor),
-                                        accentColor = semantic.income,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                                    BentoMetricCard(
-                                        title = "Piutang (AR)",
-                                        valueText = formatIdrMinor(snap.arMinor),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    BentoMetricCard(
-                                        title = "Utang (AP)",
-                                        valueText = formatIdrMinor(snap.apMinor),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                                BentoMetricCard("Kas Resmi", formatIdrMinor(snap.cashMinor), accentColor = MaterialTheme.colorScheme.primary)
-                                BentoMetricCard("Laba Periode", formatIdrMinor(snap.profitMinor), accentColor = semantic.income)
-                                BentoMetricCard("Piutang (AR)", formatIdrMinor(snap.arMinor))
-                                BentoMetricCard("Utang (AP)", formatIdrMinor(snap.apMinor))
+                        ) {
+                            Text(branch.name)
+                            Icon(Icons.Outlined.ExpandMore, contentDescription = null)
+                        }
+                        DropdownMenu(expanded = branchMenu, onDismissRequest = { branchMenu = false }) {
+                            state.branches.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text(item.name) },
+                                    onClick = {
+                                        branchMenu = false
+                                        onSelectBranch(item.id)
+                                    },
+                                )
                             }
                         }
                     }
@@ -203,26 +184,78 @@ fun BusinessHomeScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            ) {
-                Column(
-                    modifier = Modifier.padding(AppSpacing.screen),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                ) {
-                    StatusPill(
-                        label = "Antrean Lapangan (Terpisah dari Saldo Resmi)",
-                        icon = Icons.Outlined.PendingActions,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
+            if (snap == null) {
+                FinancePanel {
+                    Text("Hubungkan catatan desktop", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "$pendingCount draf transaksi • ${state.posCounts.size} tutup kasir POS • ${state.stockItems.size} stok opname",
-                        style = MaterialTheme.typography.bodyLarge,
+                        "Impor paket dari FinancePlus Windows untuk melihat kas, laba, piutang, dan utang perusahaan.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
+                    Button(
+                        onClick = onOpenImport,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("Impor file .fplus") }
                 }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    val fontScale = LocalDensity.current.fontScale
+                    Text("Ringkasan dari desktop", style = MaterialTheme.typography.titleMedium)
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val twoCol = maxWidth >= 300.dp && fontScale < 1.6f
+                        if (twoCol) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                    BentoMetricCard(
+                                        title = "Kas Resmi",
+                                        valueText = visibleIdr(snap.cashMinor, hidden),
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    BentoMetricCard(
+                                        title = "Laba Periode",
+                                        valueText = visibleIdr(snap.profitMinor, hidden),
+                                        accentColor = semantic.income,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                    BentoMetricCard(
+                                        title = "Piutang",
+                                        valueText = visibleIdr(snap.arMinor, hidden),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    BentoMetricCard(
+                                        title = "Utang",
+                                        valueText = visibleIdr(snap.apMinor, hidden),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                BentoMetricCard("Kas Resmi", visibleIdr(snap.cashMinor, hidden), accentColor = MaterialTheme.colorScheme.primary)
+                                BentoMetricCard("Laba Periode", visibleIdr(snap.profitMinor, hidden), accentColor = semantic.income)
+                                BentoMetricCard("Piutang", visibleIdr(snap.arMinor, hidden))
+                                BentoMetricCard("Utang", visibleIdr(snap.apMinor, hidden))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            FinancePanel {
+                Text("Antrean Lapangan", style = MaterialTheme.typography.titleMedium)
+                FinanceMetricStrip(
+                    listOf(
+                        "Dalam antrean" to pendingCount.toString(),
+                        "Tutup kasir" to posCount.toString(),
+                        "Stok opname" to stockCount.toString(),
+                    ),
+                )
             }
         }
 
@@ -231,8 +264,9 @@ fun BusinessHomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                 Button(
                     onClick = onOpenCapture,
+                    colors = if (snap == null) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-                ) { Text("Catat Biaya / Reimbursement / Faktur Draf") }
+                ) { Text("Catat transaksi cabang") }
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     OutlinedButton(
                         onClick = onOpenPosCount,
@@ -264,17 +298,7 @@ fun BusinessActivityScreen(
     onOpenCapture: () -> Unit,
 ) {
     val semantic = LocalFinanceSemanticColors.current
-    if (state.captures.isEmpty() && state.posCounts.isEmpty()) {
-        Column(modifier = Modifier.padding(AppSpacing.screen)) {
-            EmptyStateCard(
-                title = "Belum ada aktivitas cabang",
-                description = "Catat biaya lapangan, reimbursement, atau hitung kas POS harian.",
-                actionLabel = "Catat Capture",
-                onAction = onOpenCapture,
-            )
-        }
-        return
-    }
+    val empty = state.captures.isEmpty() && state.posCounts.isEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -282,21 +306,58 @@ fun BusinessActivityScreen(
             start = AppSpacing.screen,
             top = AppSpacing.screen,
             end = AppSpacing.screen,
-            bottom = 96.dp,
+            bottom = AppSpacing.listEnd,
         ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
     ) {
-        items(state.captures, key = { it.id }) { cap ->
-            val (bg, fg, icon, statusLabel) = when (cap.state) {
-                FfiCaptureState.POSTED -> listOf(semantic.incomeContainer, semantic.income, Icons.Outlined.CheckCircleOutline, "Diposting #${cap.desktopJournalId ?: "-"}")
-                FfiCaptureState.REJECTED, FfiCaptureState.CONFLICT -> listOf(semantic.expenseContainer, semantic.expense, Icons.Outlined.ErrorOutline, cap.state.name)
-                else -> listOf(semantic.warningContainer, semantic.warning, Icons.Outlined.PendingActions, cap.state.name)
+        item {
+            AppTopBar(title = "Aktivitas Cabang", actions = {
+                if (!empty) {
+                    IconButton(onClick = onOpenCapture) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Catat transaksi cabang")
+                    }
+                }
+            })
+        }
+        if (empty) {
+            item {
+                BusinessEmptyPanel(
+                    title = "Belum ada aktivitas",
+                    description = "Catat biaya, penggantian biaya, penerimaan, atau draf faktur cabang.",
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                ) {
+                    Button(onClick = onOpenCapture, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
+                        Text("Catat transaksi cabang")
+                    }
+                }
             }
-            @Suppress("UNCHECKED_CAST")
+        }
+        items(state.captures, key = { it.id }) { cap ->
+            val statusLabel = when (cap.state) {
+                FfiCaptureState.DRAFT -> "Draf"
+                FfiCaptureState.REVIEWED -> "Ditinjau"
+                FfiCaptureState.QUEUED -> "Dalam antrean"
+                FfiCaptureState.EXPORTED -> "Diekspor"
+                FfiCaptureState.STAGED -> "Menunggu persetujuan"
+                FfiCaptureState.POSTED -> "Tercatat"
+                FfiCaptureState.REJECTED -> "Ditolak"
+                FfiCaptureState.CONFLICT -> "Perlu diperiksa"
+            }
+            val (bg, fg, icon) = when (cap.state) {
+                FfiCaptureState.POSTED -> Triple(semantic.incomeContainer, semantic.income, Icons.Outlined.CheckCircleOutline)
+                FfiCaptureState.REJECTED, FfiCaptureState.CONFLICT -> Triple(semantic.expenseContainer, semantic.expense, Icons.Outlined.ErrorOutline)
+                else -> Triple(semantic.warningContainer, semantic.warning, Icons.Outlined.PendingActions)
+            }
+            val kindLabel = when (cap.kind) {
+                FfiCaptureKind.EXPENSE -> "Biaya"
+                FfiCaptureKind.REVENUE -> "Penerimaan"
+                FfiCaptureKind.REIMBURSEMENT -> "Penggantian biaya"
+                FfiCaptureKind.INVOICE_DRAFT -> "Draf faktur"
+            }
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
@@ -307,15 +368,19 @@ fun BusinessActivityScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("${cap.branchId} • ${cap.note}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text(formatIdrMinor(cap.amountMinor), style = MaterialTheme.typography.titleMedium)
+                        Text(cap.note.ifBlank { kindLabel }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(visibleIdr(cap.amountMinor, state.prefs.hideBalances), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
                     }
-                    Text("${cap.localDate} • ${cap.counterparty.ifBlank { cap.kind.name }}", style = MaterialTheme.typography.bodyMedium)
+                    val branchName = state.branches.firstOrNull { it.id == cap.branchId }?.name
+                    Text(
+                        listOfNotNull(formatIndonesianDate(cap.localDate), branchName, cap.counterparty.ifBlank { kindLabel }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     StatusPill(
-                        label = statusLabel as String,
-                        icon = icon as androidx.compose.ui.graphics.vector.ImageVector,
-                        containerColor = bg as androidx.compose.ui.graphics.Color,
-                        contentColor = fg as androidx.compose.ui.graphics.Color,
+                        label = statusLabel,
+                        icon = icon,
+                        containerColor = bg,
+                        contentColor = fg,
                     )
                     if (!cap.rejectionReason.isNullOrBlank()) {
                         Text("Alasan: ${cap.rejectionReason}", color = semantic.expense, style = MaterialTheme.typography.labelMedium)
@@ -328,13 +393,13 @@ fun BusinessActivityScreen(
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                    Text("Kas POS ${pos.branchId} • ${pos.localDate}", style = MaterialTheme.typography.titleMedium)
-                    Text("Ekspektasi: ${formatIdrMinor(pos.expectedCashMinor)} • Fisik: ${formatIdrMinor(pos.physicalCountMinor)}")
+                    Text("Kas POS ${pos.branchId} · ${formatIndonesianDate(pos.localDate)}", style = MaterialTheme.typography.titleMedium)
+                    Text("Menurut catatan: ${visibleIdr(pos.expectedCashMinor, state.prefs.hideBalances)} · Tunai: ${visibleIdr(pos.physicalCountMinor, state.prefs.hideBalances)}", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                     Text(
-                        "Selisih (Variance): ${formatIdrMinor(pos.varianceMinor)}",
+                        "Selisih: ${visibleIdr(pos.varianceMinor, state.prefs.hideBalances)}",
                         color = if (pos.varianceMinor == 0L) semantic.income else semantic.warning,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -356,47 +421,92 @@ fun BusinessDocumentsScreen(
             start = AppSpacing.screen,
             top = AppSpacing.screen,
             end = AppSpacing.screen,
-            bottom = 96.dp,
+            bottom = AppSpacing.listEnd,
         ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
         item {
-            Text("Brankas Bukti Terenkripsi", style = MaterialTheme.typography.titleLarge)
-            Row(modifier = Modifier.padding(top = AppSpacing.sm), horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Button(onClick = onCaptureCamera, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
-                    Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Kamera")
-                }
-                OutlinedButton(onClick = onPickPhoto, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
-                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pilih Berkas")
-                }
-            }
+            AppTopBar(title = "Dokumen")
+            StatusPill(
+                label = "Terenkripsi di perangkat",
+                icon = Icons.Outlined.Lock,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
-
         if (state.evidenceList.isEmpty()) {
             item {
-                EmptyStateCard(
-                    title = "Belum ada bukti tersimpan",
-                    description = "Foto atau pilih struk/faktur. Semua berkas dienkripsi AEAD lokal dan di-hash SHA-256.",
-                )
+                BusinessEmptyPanel(
+                    title = "Belum ada dokumen",
+                    description = "Simpan foto nota, faktur, atau bukti pengeluaran.",
+                    icon = Icons.Outlined.FolderOpen,
+                ) {
+                    DocumentActions(onCaptureCamera, onPickPhoto)
+                }
             }
         } else {
+            item { DocumentActions(onCaptureCamera, onPickPhoto) }
             items(state.evidenceList, key = { it.id }) { ev ->
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
                         Text(ev.vendor.ifBlank { "Menunggu verifikasi manual" }, style = MaterialTheme.typography.titleMedium)
-                        Text("Tanggal: ${ev.docDate.ifBlank { "-" }} • Nominal: ${ev.totalMinor?.let(::formatIdrMinor) ?: "Belum diisi"}")
-                        Text("SHA-256: ${ev.sha256.take(16)}… • Status: ${if (ev.reviewed) "Terverifikasi" else "Perlu Tinjauan"}", style = MaterialTheme.typography.labelMedium)
+                        Text("${ev.docDate.takeIf { it.isNotBlank() }?.let(::formatIndonesianDate) ?: "Tanpa tanggal"} · ${ev.totalMinor?.let { visibleIdr(it, state.prefs.hideBalances) } ?: "Nominal belum diisi"}", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                        Text(if (ev.reviewed) "Ditinjau" else "Perlu ditinjau", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BusinessEmptyPanel(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    actions: @Composable () -> Unit,
+) {
+    FinancePanel {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        ) {
+            Box(
+                Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            actions()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DocumentActions(onCamera: () -> Unit, onPhoto: () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+        Button(onClick = onCamera, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
+            Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
+            Spacer(Modifier.width(AppSpacing.sm))
+            Text("Ambil foto")
+        }
+        OutlinedButton(onClick = onPhoto, modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)) {
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
+            Spacer(Modifier.width(AppSpacing.sm))
+            Text("Pilih foto")
         }
     }
 }
@@ -409,7 +519,7 @@ fun TransferDataScreen(
     onExportCsv: () -> Unit,
     onExportPdf: () -> Unit,
 ) {
-    var passphrase by rememberSaveable { mutableStateOf("") }
+    var passphrase by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -419,9 +529,15 @@ fun TransferDataScreen(
             .padding(AppSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
-        Text("Pertukaran Data Desktop (.fplus)", style = MaterialTheme.typography.titleLarge)
+        AppTopBar(title = "Sinkron ke Windows")
+        StatusPill(
+            label = "Berkas terenkripsi",
+            icon = Icons.Outlined.Lock,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
         Text(
-            "Transfer offline terenkripsi AEAD & bertanda tangan Ed25519 antara Android dan FinancePlus Desktop Windows. Ekspor tidak berarti sudah diposting sampai disetujui di desktop.",
+            "Kirim antrean atau impor paket referensi dari FinancePlus Windows tanpa internet. Transaksi masuk ke laporan setelah disetujui di desktop.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -429,7 +545,8 @@ fun TransferDataScreen(
         OutlinedTextField(
             value = passphrase,
             onValueChange = { passphrase = it },
-            label = { Text("Kata sandi paket .fplus (minimal 6 karakter)") },
+            label = { Text("Kata sandi paket (min. 6 karakter)") },
+            visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
@@ -452,11 +569,11 @@ fun TransferDataScreen(
         ) {
             Icon(Icons.Outlined.UploadFile, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Impor Referensi / ACK / Snapshot (.fplus)")
+            Text("Impor file .fplus")
         }
 
         HorizontalDivider()
-        Text("Ekspor Sekunder (Baca Manusia / Mapping)", style = MaterialTheme.typography.titleMedium)
+        Text("Unduh salinan laporan", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget)) {
                 Text("Ekspor CSV")
@@ -465,7 +582,7 @@ fun TransferDataScreen(
                 Text("Ekspor PDF")
             }
         }
-        Spacer(Modifier.height(72.dp))
+        Spacer(Modifier.height(AppSpacing.listEnd))
     }
 }
 
@@ -503,14 +620,14 @@ fun BusinessCaptureSheet(
                 .padding(AppSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            Text("Catat Capture Cabang (${state.selectedBranchId})", style = MaterialTheme.typography.titleLarge)
+            Text("Catat transaksi cabang", style = MaterialTheme.typography.titleLarge)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
                 listOf(
                     FfiCaptureKind.EXPENSE to "Biaya",
-                    FfiCaptureKind.REIMBURSEMENT to "Reimbursement",
+                    FfiCaptureKind.REIMBURSEMENT to "Penggantian biaya",
                     FfiCaptureKind.REVENUE to "Penerimaan",
                     FfiCaptureKind.INVOICE_DRAFT to "Draf Faktur",
                 ).forEach { (k, lbl) ->
@@ -544,7 +661,7 @@ fun BusinessCaptureSheet(
                     },
                     enabled = (amountText.toLongOrNull() ?: 0L) > 0L && note.isNotBlank(),
                     modifier = Modifier.weight(2f).heightIn(min = AppSpacing.minTouchTarget),
-                ) { Text("Simpan Draf Capture") }
+                ) { Text("Simpan draf") }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -656,11 +773,11 @@ fun PosCashCountDialog(
                         modifier = Modifier.padding(AppSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                     ) {
-                        Text("Ekspektasi: ${formatIdrMinor(expected)}", style = MaterialTheme.typography.labelLarge)
+                        Text("Menurut catatan: ${formatIdrMinor(expected)}", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                         Text(
-                            "Selisih (Variance): ${formatIdrMinor(variance)}",
+                            "Selisih: ${formatIdrMinor(variance)}",
                             color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                 }

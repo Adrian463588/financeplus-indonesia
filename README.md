@@ -1,22 +1,22 @@
 # FinancePlus Indonesia
 
-**Rilis Terbaru `v0.2.0` · Aplikasi Desktop Windows (`.exe`) & Mobile Android (`.apk`) Offline**
+**Pembukuan offline untuk Windows dan Android**
 
 ---
 
-## Cara Unduh & Pasang (`v0.2.0`)
+## Unduh dan pasang
 
-Pilih paket sesuai perangkat Anda di bawah, atau buka [halaman Rilis v0.2.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.2.0):
+Pilih paket sesuai perangkat Anda. [Rilis Android v0.2.1](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.2.1) · [Rilis Windows v0.2.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.2.0)
 
 | Platform | Berkas Unduhan | Ukuran | Cara Menggunakan |
 |---|---|---|---|
 | **Windows 10/11 x64** *(Installer)* | [FinancePlus-Indonesia-0.2.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/FinancePlus-Indonesia-0.2.0-Setup-x64.exe) | `15.4 MiB` | Jalankan `.exe` untuk instalasi per pengguna (tidak memerlukan hak admin). Buka pintasan **Mode Contoh** dari Start Menu untuk mencoba data sintetis. |
 | **Windows 10/11 x64** *(Portabel)* | [FinancePlus-Indonesia-0.2.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/FinancePlus-Indonesia-0.2.0-Windows-x64.zip) | `17.2 MiB` | Ekstrak seluruh arsip ZIP ke satu folder, lalu jalankan `financeplus.exe` (atau `financeplus.exe --demo` lewat terminal). |
-| **Android 8.0+** *(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.2.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/FinancePlus-Mobile-0.2.0-Android.apk) | `45.0 MiB` | Unduh `.apk` langsung di ponsel Android, buka dari File Manager, dan izinkan *Install unknown apps*. Bekerja 100% luring tanpa login/internet. |
-| **Verifikasi Hash** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/SHA256SUMS.txt) | `324 B` | Cocokkan hash SHA-256 (`Get-FileHash` / `sha256sum`) untuk memverifikasi keutuhan berkas unduhan. |
+| **Android 8.0+** *(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.2.1-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.1/FinancePlus-Mobile-0.2.1-Android.apk) | `≈45 MiB` | Buka APK dari pengelola berkas. Izinkan pemasangan dari sumber tersebut bila diminta Android. |
+| **SHA-256** | [Android v0.2.1](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.1/SHA256SUMS.txt) · [Windows v0.2.0](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/SHA256SUMS.txt) | | Cocokkan hash unduhan dengan `Get-FileHash` atau `sha256sum`. |
 
 > [!NOTE]
-> **Status Rilis Pratinjau `v0.2.0`:** Eksekusi `.exe`/installer Windows belum ditandatangani Authenticode dan `.apk` Android ditandatangani kunci pratinjau lokal. Database desktop belum dienkripsi secara penuh; pada Android, database lokal tersimpan privat di sandbox aplikasi sedangkan kunci tanda tangan perangkat (`device_identity`), lampiran bukti, ekspor `.fplus`, dan cadangan `.fplusbak` dienkripsi **ChaCha20-Poly1305 AEAD + Argon2id + Android Keystore**.
+> APK Android memakai kunci pratinjau. EXE dan installer Windows belum memakai Authenticode. SQLite Android berada di sandbox aplikasi. Kunci tanda tangan perangkat, lampiran bukti, berkas pertukaran `.fplus`, dan cadangan `.fplusbak` memakai proteksi terpisah sesuai jenis berkasnya. Database Windows pada rilis ini belum terenkripsi penuh.
 
 ---
 
@@ -65,30 +65,60 @@ Ubah nama entitas, tema terang/gelap, kunci periode penutupan, buat/pulihkan cad
 
 ## Menu & Screenshot — Mobile Android (`FinancePlus-Mobile.apk`)
 
-Semua screenshot mobile di bawah diambil langsung dari APK rilis `v0.2.0` pada perangkat fisik Android 13 (`1080×2400`). Lihat juga [Panduan Pengguna Mobile](docs/MOBILE_USER_GUIDE.md).
+Tangkapan di bawah berasal dari build QA Android `v0.2.1` pada Samsung Galaxy S20 Ultra dengan Android 13. Pembukuan tangkapan dimulai dari kondisi kosong. [Panduan pengguna](docs/MOBILE_USER_GUIDE.md) · [Catatan rilis Android](specs/RELEASE-v0.2.1.md)
 
 ### Mode Pribadi & Onboarding
 
-| Onboarding (`Mulai mencatat`) | Beranda Pribadi | Catat Transaksi (`QuickEntry`) |
-|---|---|---|
-| <img src="docs/screenshots/mobile/01_onboarding.png" width="250" alt="Onboarding Android"/> | <img src="docs/screenshots/mobile/02_personal_beranda.png" width="250" alt="Beranda Pribadi Android"/> | <img src="docs/screenshots/mobile/03_personal_quick_entry.png" width="250" alt="Catat Transaksi Android"/> |
-| Pilih ruang kerja **Pribadi** atau **Perusahaan**, atur rekening awal, atau pulihkan cadangan `.fplusbak`. | Saldo kas, kekayaan bersih, ringkasan pemasukan & pengeluaran, progres anggaran, dan transaksi terbaru. | Input nominal Rupiah otomatis (`Rp 150.000`), pilih dompet/kategori, scan struk OCR, dan tombol simpan sticky. |
+| Mulai mencatat | Beranda Pribadi |
+|---|---|
+| <img src="docs/screenshots/mobile/01_onboarding.png" width="220" alt="Pemilihan ruang kerja dan rekening awal"/> | <img src="docs/screenshots/mobile/02_personal_beranda.png" width="220" alt="Ringkasan pembukuan pribadi"/> |
+| Pilih **Pribadi** atau **Perusahaan**, atur rekening awal, atau pulihkan cadangan. | Lihat saldo dan aktivitas. Buka **Catat transaksi** atau **Dompet & Rekening** dari sini. |
 
-| Catatan (`Buku Besar`) | Anggaran & Target | Laporan Keuangan | Dompet & Rekening |
-|---|---|---|---|
-| <img src="docs/screenshots/mobile/04_personal_catatan.png" width="210" alt="Catatan Transaksi Android"/> | <img src="docs/screenshots/mobile/05_personal_anggaran.png" width="210" alt="Anggaran Android"/> | <img src="docs/screenshots/mobile/06_personal_laporan.png" width="210" alt="Laporan Android"/> | <img src="docs/screenshots/mobile/07_personal_dompet.png" width="210" alt="Dompet Android"/> |
-| Daftar transaksi tergrup per tanggal beserta pencarian kata kunci dan jurnal pembalik. | Batas anggaran per kategori, target tabungan, kartu kredit/utang, dan pengingat tagihan. | Grafik arus kas periodik, rincian akun, rasio tabungan, dan ekspor PDF/CSV/`.fplus`. | Daftar aset kas/bank/e-wallet serta liabilitas beserta dialog tambah rekening. |
+| Catat transaksi | Catatan |
+|---|---|
+| <img src="docs/screenshots/mobile/03_personal_quick_entry.png" width="220" alt="Formulir cepat untuk input transaksi"/> | <img src="docs/screenshots/mobile/04_personal_catatan.png" width="220" alt="Daftar dan pencarian transaksi pribadi"/> |
+| Isi nominal, dompet dan kategori. Gunakan kamera atau galeri untuk membaca struk dan tinjau hasilnya. | Cari transaksi menurut keterangan, lihat rincian, atau buat pembalik. |
 
-### Mode Perusahaan (Cabang) & Pengaturan
+| Anggaran | Laporan |
+|---|---|
+| <img src="docs/screenshots/mobile/05_personal_anggaran.png" width="220" alt="Anggaran bulanan dan tujuan tabungan"/> | <img src="docs/screenshots/mobile/06_personal_laporan.png" width="220" alt="Pemilih periode dan opsi ekspor laporan"/> |
+| Buat batas per kategori, tujuan tabungan, atau pengingat tagihan. | Pilih harian, mingguan, bulanan, kuartalan, atau tahunan. Ekspor PDF, CSV, atau `.fplus`. |
 
-| Beranda Cabang | Aktivitas & POS | Brankas Bukti (`Dokumen`) | Sinkron (`.fplus`) | Pengaturan & Keamanan |
-|---|---|---|---|---|
-| <img src="docs/screenshots/mobile/08_business_beranda.png" width="180" alt="Beranda Bisnis Android"/> | <img src="docs/screenshots/mobile/09_business_aktivitas.png" width="180" alt="Aktivitas Cabang Android"/> | <img src="docs/screenshots/mobile/10_business_dokumen.png" width="180" alt="Dokumen Bukti Android"/> | <img src="docs/screenshots/mobile/11_business_sinkron.png" width="180" alt="Sinkron fplus Android"/> | <img src="docs/screenshots/mobile/12_pengaturan.png" width="180" alt="Pengaturan Android"/> |
-| Pemilih cabang, snapshot resmi desktop terpisah dari antrean lapangan, serta aksi cepat POS & opname. | Daftar draf biaya/faktur cabang, hitung kas harian POS beserta *variance*, dan stok opname. | Kamera & galeri OCR ML Kit on-device, tersimpan terenkripsi AEAD dengan checksum SHA-256. | Ekspor paket `.fplus` terenkripsi untuk direview di desktop Windows serta impor ACK/snapshot. | Pemilihan palet, mode terang/gelap, kunci biometrik, ganti workspace, dan cadangan `.fplusbak`. |
+| Dompet & Rekening | Pengaturan |
+|---|---|
+| <img src="docs/screenshots/mobile/07_personal_dompet.png" width="220" alt="Saldo dan kategori dompet serta rekening"/> | <img src="docs/screenshots/mobile/12_pengaturan.png" width="220" alt="Pengaturan tema dan keamanan Android"/> |
+| Lihat saldo kas, bank, dompet digital, piutang, dan utang. Gunakan tombol tambah untuk membuka dompet baru. | Ubah tema, aktifkan kunci aplikasi, pilih ruang kerja, atau buat cadangan. |
+
+### Mode Perusahaan
+
+| Beranda Cabang | Aktivitas |
+|---|---|
+| <img src="docs/screenshots/mobile/08_business_beranda.png" width="220" alt="Beranda cabang dengan impor dan aksi cepat"/> | <img src="docs/screenshots/mobile/09_business_aktivitas.png" width="220" alt="Antrean aktivitas dan pencatatan cabang"/> |
+| Pilih cabang, impor ringkasan desktop, atau buka formulir hitung kas POS dan stok opname. | Periksa draf biaya, faktur, hitung kas, dan catatan stok opname. |
+
+| Dokumen | Sinkron |
+|---|---|
+| <img src="docs/screenshots/mobile/10_business_dokumen.png" width="220" alt="Dokumen bukti dengan pilihan kamera dan galeri"/> | <img src="docs/screenshots/mobile/11_business_sinkron.png" width="220" alt="Impor dan ekspor paket FinancePlus"/> |
+| Pilih **Ambil foto** atau **Pilih foto**. Tinjau tanggal dan nominal sebelum menyimpan bukti. | Ekspor antrean terenkripsi untuk ditinjau di Windows. Impor balasan dan ringkasan terbaru lewat `.fplus`. |
 
 ---
 
-## Alur Pengguna & Skema Data
+## Alur pengguna dan skema data
+
+Alur Android
+
+```mermaid
+flowchart LR
+    A[Pilih ruang kerja] -->|Pribadi| B[Catat transaksi atau periksa OCR struk]
+    B --> C[(Jurnal lokal)]
+    C --> D[Saldo dan laporan]
+    A -->|Perusahaan| E[Catat biaya, hitung kas, atau stok opname]
+    E --> F[Ekspor antrean .fplus]
+    F --> G[Tinjau dan posting di Windows]
+    G --> H[Impor balasan dan ringkasan ke Android]
+```
+
+Alur Windows
 
 ```mermaid
 flowchart TD

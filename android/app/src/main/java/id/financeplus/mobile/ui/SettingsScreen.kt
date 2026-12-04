@@ -31,7 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.BrandPalette
@@ -73,7 +73,7 @@ fun SettingsScreen(
             }
         }
 
-        Text("Tema & Warna Merek", style = MaterialTheme.typography.titleMedium)
+        Text("Tampilan", style = MaterialTheme.typography.titleMedium)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
             BrandPalette.entries.forEach { pal ->
                 FilterChip(
@@ -99,7 +99,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Dynamic Color Android 12+", style = MaterialTheme.typography.bodyLarge)
+            Text("Gunakan warna perangkat", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = state.prefs.useDynamicColor, onCheckedChange = onToggleDynamicColor)
         }
 
@@ -110,35 +110,35 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Kunci Biometrik / PIN Perangkat", style = MaterialTheme.typography.bodyLarge)
-                Text("Melindungi akses lokal saat aplikasi dibuka.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Kunci aplikasi", style = MaterialTheme.typography.bodyLarge)
+                Text("Buka dengan biometrik atau PIN perangkat.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = state.prefs.biometricLockEnabled, onCheckedChange = onToggleBiometric)
         }
 
         HorizontalDivider()
-        Text("Ruang Kerja (Isolasi Pribadi & Perusahaan)", style = MaterialTheme.typography.titleMedium)
-        state.prefs.knownWorkspaces.forEach { wsId ->
-            val isCurrent = wsId == state.workspace?.id
-            OutlinedButton(
-                onClick = { if (!isCurrent) onSwitchWorkspace(wsId) },
-                enabled = !isCurrent,
-                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-            ) {
-                Text(if (isCurrent) "Aktif: $wsId" else "Buka: $wsId")
-            }
+        Text("Ruang kerja", style = MaterialTheme.typography.titleMedium)
+        state.workspace?.let { workspace ->
+            Text("Aktif · ${workspace.name}", style = MaterialTheme.typography.bodyMedium)
         }
         Button(
             onClick = onNewWorkspace,
             modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) { Text("Tambah Ruang Kerja Baru") }
+        state.prefs.knownWorkspaces.filterNot { it == state.workspace?.id }.forEach { wsId ->
+            OutlinedButton(
+                onClick = { onSwitchWorkspace(wsId) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+            ) { Text(wsId) }
+        }
 
         HorizontalDivider()
-        Text("Cadangan Terenkripsi (.fplusbak)", style = MaterialTheme.typography.titleMedium)
+        Text("Cadangan terenkripsi", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = backupPass,
             onValueChange = { backupPass = it },
-            label = { Text("Kata sandi cadangan (min 6 karakter)") },
+            label = { Text("Kata sandi cadangan (min. 6 karakter)") },
+            visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -163,18 +163,18 @@ fun SettingsScreen(
         ) { Text("Hapus Data Ruang Kerja Aktif") }
 
         Text(
-            "FinancePlus Mobile v0.2.0 • Rust Core luring. Basis data tersimpan privat di sandbox aplikasi; kunci tanda tangan, lampiran bukti, .fplus, dan .fplusbak terenkripsi ChaCha20-Poly1305 AEAD + Android Keystore. Tidak terhubung ke rekening bank atau e-filing.",
+            "Data tersimpan di perangkat. Lampiran dan berkas cadangan dienkripsi.",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(AppSpacing.listEnd))
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Hapus Ruang Kerja?") },
-            text = { Text("Seluruh database dan bukti terenkripsi untuk ruang kerja ${state.workspace?.name ?: ""} akan dihapus permanen dari perangkat ini.") },
+            text = { Text("Semua catatan dan lampiran untuk ruang kerja ${state.workspace?.name ?: ""} akan dihapus permanen dari perangkat ini.") },
             confirmButton = {
                 Button(
                     onClick = {

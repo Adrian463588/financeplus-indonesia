@@ -1,6 +1,6 @@
 package id.financeplus.mobile.core.designsystem
 
-import kotlin.math.abs
+import java.math.BigInteger
 
 private val INDONESIAN_MONTHS_FULL = arrayOf(
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -12,10 +12,13 @@ private val INDONESIAN_MONTHS_SHORT = arrayOf(
     "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
 )
 
-fun formatIdrMinor(minor: Long): String {
-    val prefix = if (minor < 0) "-Rp " else "Rp "
-    val digits = abs(minor).toString()
-    return prefix + groupThousandsDigits(digits)
+fun formatIdrMinor(minor: Long): String = formatIdrDigits(minor.toString())
+
+fun formatIdrMinor(minor: BigInteger): String = formatIdrDigits(minor.toString())
+
+private fun formatIdrDigits(signedDigits: String): String {
+    val prefix = if (signedDigits.startsWith('-')) "-Rp " else "Rp "
+    return prefix + groupThousandsDigits(signedDigits.removePrefix("-"))
 }
 
 fun formatRupiahDigits(rawDigits: String): String {

@@ -43,6 +43,7 @@ object AppSpacing {
     val xl = 32.dp
     val xxl = 48.dp
     val minTouchTarget = 48.dp
+    val listEnd = 88.dp
 }
 
 typealias SpacingTokens = AppSpacing
@@ -63,39 +64,39 @@ data class FinanceSemanticColors(
     val warningContainer: Color,
 )
 
-val LocalFinanceSemanticColors = staticCompositionLocalOf {
-    FinanceSemanticColors(
-        income = Color(0xFF18794E),
-        incomeContainer = Color(0xFFDCF2E7),
-        expense = Color(0xFFB42318),
-        expenseContainer = Color(0xFFFEE4E2),
-        warning = Color(0xFF956000),
-        warningContainer = Color(0xFFFEF0C7),
-    )
-}
+private val LightMoneyColors = FinanceSemanticColors(
+    income = Color(0xFF157347),
+    incomeContainer = Color(0xFFE8F3EE),
+    expense = Color(0xFFC93B2B),
+    expenseContainer = Color(0xFFFEE4E2),
+    warning = Color(0xFF956000),
+    warningContainer = Color(0xFFFEF0C7),
+)
+
+val LocalFinanceSemanticColors = staticCompositionLocalOf { LightMoneyColors }
 
 private val EmeraldLight = lightColorScheme(
-    primary = Color(0xFF215C46),
+    primary = Color(0xFF135D3B),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCF2E7),
+    primaryContainer = Color(0xFFE8F3EE),
     onPrimaryContainer = Color(0xFF0F3828),
     secondary = Color(0xFF3F5E51),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE7EFEA),
-    onSecondaryContainer = Color(0xFF18231E),
+    onSecondaryContainer = Color(0xFF1E2923),
     tertiary = Color(0xFF2E5C6E),
     onTertiary = Color.White,
-    background = Color(0xFFF7F8F5),
-    onBackground = Color(0xFF18231E),
+    background = Color(0xFFF6F8F7),
+    onBackground = Color(0xFF1E2923),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF18231E),
+    onSurface = Color(0xFF1E2923),
     surfaceVariant = Color(0xFFEEF2EE),
-    onSurfaceVariant = Color(0xFF495A52),
-    surfaceContainerLow = Color(0xFFF7F8F5),
+    onSurfaceVariant = Color(0xFF5C6B64),
+    surfaceContainerLow = Color(0xFFF6F8F7),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFEAF0EC),
     outline = Color(0xFF6E7E76),
-    outlineVariant = Color(0xFFD5DDD8),
+    outlineVariant = Color(0xFFE4EAE7),
     error = Color(0xFFB42318),
     onError = Color.White,
     errorContainer = Color(0xFFFEE4E2),
@@ -169,14 +170,14 @@ private val FinanceDark = darkColorScheme(
     onSecondaryContainer = Color(0xFFDDF6E7),
     tertiary = Color(0xFF9CC8D8),
     onTertiary = Color(0xFF102833),
-    background = Color(0xFF101713),
+    background = Color(0xFF0F1412),
     onBackground = Color(0xFFE7EFE9),
-    surface = Color(0xFF19221D),
+    surface = Color(0xFF171F1C),
     onSurface = Color(0xFFE7EFE9),
     surfaceVariant = Color(0xFF233029),
     onSurfaceVariant = Color(0xFFB7C6BC),
-    surfaceContainerLow = Color(0xFF141D18),
-    surfaceContainer = Color(0xFF19221D),
+    surfaceContainerLow = Color(0xFF131A17),
+    surfaceContainer = Color(0xFF171F1C),
     surfaceContainerHigh = Color(0xFF222E27),
     outline = Color(0xFF839389),
     outlineVariant = Color(0xFF2E3D35),
@@ -242,7 +243,7 @@ val FinanceTypography = Typography(
 )
 
 val FinanceShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
 )
@@ -283,14 +284,7 @@ fun FinancePlusTheme(
             warningContainer = Color(0xFF4E3400),
         )
     } else {
-        FinanceSemanticColors(
-            income = Color(0xFF18794E),
-            incomeContainer = Color(0xFFDCF2E7),
-            expense = Color(0xFFB42318),
-            expenseContainer = Color(0xFFFEE4E2),
-            warning = Color(0xFF956000),
-            warningContainer = Color(0xFFFEF0C7),
-        )
+        LightMoneyColors
     }
 
     CompositionLocalProvider(LocalFinanceSemanticColors provides semanticColors) {

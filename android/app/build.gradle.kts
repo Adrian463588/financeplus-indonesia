@@ -12,8 +12,8 @@ android {
         applicationId = "id.financeplus.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -22,6 +22,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("isolatedQa").orNull == "true") {
+                applicationIdSuffix = ".qa"
+            }
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")

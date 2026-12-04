@@ -287,7 +287,7 @@ class FinanceViewModel(
                     cadenceDays.coerceAtLeast(1L),
                 )
                 loadWorkspaceData(wsId)
-                _uiState.update { it.copy(statusBanner = "Pengingat tersimpan (tidak memposting otomatis)") }
+                _uiState.update { it.copy(statusBanner = "Pengingat disimpan") }
             }
         }
     }
@@ -308,7 +308,7 @@ class FinanceViewModel(
                             suggestion = suggestion,
                             evidenceId = saved.id,
                         ),
-                        statusBanner = "OCR selesai. Harap tinjau dan konfirmasi nominal sebelum menyimpan.",
+                        statusBanner = "Periksa nominal yang terbaca sebelum menyimpan.",
                     )
                 }
                 loadWorkspaceData(wsId)
@@ -372,7 +372,7 @@ class FinanceViewModel(
                     evidenceId = evidenceId,
                 )
                 loadWorkspaceData(wsId)
-                _uiState.update { it.copy(pendingOcr = null, statusBanner = "Capture bisnis disimpan (status: reviewed)") }
+                _uiState.update { it.copy(pendingOcr = null, statusBanner = "Draf transaksi disimpan") }
                 onSuccess()
             }
         }
@@ -394,7 +394,7 @@ class FinanceViewModel(
         if (state.isBusy) return
         viewModelScope.launch {
             runAction {
-                val res = repo.recordPosCashCount(
+                repo.recordPosCashCount(
                     wsId,
                     state.selectedBranchId,
                     localDate.ifBlank { today },
@@ -408,7 +408,7 @@ class FinanceViewModel(
                 )
                 loadWorkspaceData(wsId)
                 _uiState.update {
-                    it.copy(statusBanner = "Kas harian dicatat (selisih: ${res.varianceMinor})")
+                    it.copy(statusBanner = "Hitungan kas harian disimpan")
                 }
                 onSuccess()
             }
@@ -477,7 +477,7 @@ class FinanceViewModel(
                 loadWorkspaceData(wsId)
                 _uiState.update {
                     it.copy(
-                        statusBanner = "Impor ${summary.kind}: ${summary.acksApplied} ACK, ${summary.duplicateSkipped} duplikat dilewati, ${summary.conflicts} konflik",
+                        statusBanner = "Berkas diimpor. ${summary.acksApplied} pembaruan, ${summary.duplicateSkipped} duplikat dilewati, ${summary.conflicts} perlu diperiksa.",
                     )
                 }
             }
@@ -580,7 +580,7 @@ class FinanceViewModel(
                         prefs = UserPreferences(),
                         reportAnchorDate = today,
                         reportCustomEndDate = today,
-                        statusBanner = "Data workspace lokal dihapus",
+                        statusBanner = "Data ruang kerja dihapus",
                     )
                 }
             }
@@ -667,7 +667,7 @@ class FinanceViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    errorMessage = err.message ?: "Gagal memuat workspace",
+                    errorMessage = err.message ?: "Ruang kerja tidak dapat dibuka",
                 )
             }
         }
