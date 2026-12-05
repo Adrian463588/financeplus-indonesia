@@ -15,6 +15,7 @@ import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
 import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
 import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
+import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.core.platform.UserPreferences
 
 enum class PersonalTab(val label: String) {
@@ -35,6 +36,9 @@ fun resolveSelectedBranchId(previous: String, branches: List<FfiBranchInfo>): St
     if (branches.isEmpty()) return previous.ifBlank { "PUSAT" }
     return branches.firstOrNull { it.id == previous }?.id ?: branches.first().id
 }
+
+fun resolveRemainingWorkspaceId(remaining: List<KnownWorkspace>): String? =
+    remaining.firstOrNull()?.id
 
 data class OcrPendingDraft(
     val mime: String,

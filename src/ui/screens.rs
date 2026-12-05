@@ -29,7 +29,7 @@ impl App {
             column![
                 navigation,
                 Space::new().height(FILL),
-                muted("Windows · Offline"),
+                muted(concat!("Windows · Offline · v", env!("CARGO_PKG_VERSION"))),
                 muted("F1–F6 untuk berpindah menu")
             ]
             .spacing(6),

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist ledger folio & emerald shield mark inside 66dp safe zone -->
+    <path
+        android:fillColor="#1B4332"
+        android:pathData="M34,28C31.79,28 30,29.79 30,32V74C30,77.31 32.69,80 36,80H72C75.31,80 78,77.31 78,74V36C78,31.58 74.42,28 70,28H34Z" />
+    <path
+        android:fillColor="#FAF8F3"
+        android:pathData="M38,35H69C70.66,35 72,36.34 72,38V71C72,72.66 70.66,74 69,74H38C36.34,74 35,72.66 35,71V38C35,36.34 36.34,35 38,35Z" />
+    <!-- Upward balance line & Rp ledger bars -->
+    <path
+        android:fillColor="#2D6A4F"
+        android:pathData="M42,45H56V49H42Z" />
+    <path
+        android:fillColor="#95D5B2"
+        android:pathData="M42,53H65V56.5H42Z" />
+    <path
+        android:strokeColor="#1B4332"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42,67L50,60L56,64L66,51" />
+    <path
+        android:fillColor="#1B4332"
+        android:pathData="M62,51H67V56" />
+</vector>
