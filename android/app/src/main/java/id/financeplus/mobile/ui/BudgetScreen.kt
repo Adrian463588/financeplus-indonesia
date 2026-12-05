@@ -35,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
+import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
@@ -47,6 +49,17 @@ import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 import java.time.LocalDate
 import kotlin.math.roundToLong
+
+fun resolveBudgetDialogInitial(
+    budgets: List<FfiBudgetItem>,
+    categories: List<FfiAccount>,
+    targetCategoryCode: String?,
+): Pair<String, String> {
+    val selectedCode = targetCategoryCode ?: categories.firstOrNull()?.code ?: "6100"
+    val existing = budgets.firstOrNull { it.categoryCode == selectedCode }?.limitMinor
+    val initialDigits = if (existing != null && existing > 0L) existing.toString() else ""
+    return selectedCode to initialDigits
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,6 +79,7 @@ fun BudgetAndGoalsScreen(
 ) {
     val semantic = LocalFinanceSemanticColors.current
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var editingBudgetCategory by remember { mutableStateOf<String?>(null) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
 
@@ -98,7 +112,10 @@ fun BudgetAndGoalsScreen(
                 Text("Anggaran Bulanan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (state.budgets.isNotEmpty()) {
                     TextButton(
-                        onClick = { showBudgetDialog = true },
+                        onClick = {
+                            editingBudgetCategory = null
+                            showBudgetDialog = true
+                        },
                         modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("Atur") }
                 }
@@ -111,7 +128,10 @@ fun BudgetAndGoalsScreen(
                     title = "Belum ada batas anggaran",
                     description = "Tetapkan batas pengeluaran bulanan untuk tiap kategori.",
                     actionLabel = "Tambah anggaran",
-                    onAction = { showBudgetDialog = true },
+                    onAction = {
+                        editingBudgetCategory = null
+                        showBudgetDialog = true
+                    },
                 )
             }
         } else {
@@ -119,6 +139,10 @@ fun BudgetAndGoalsScreen(
                 val ratio = if (b.limitMinor > 0) b.spentMinor.toDouble() / b.limitMinor else 0.0
                 val remaining = b.limitMinor - b.spentMinor
                 Card(
+                    onClick = {
+                        editingBudgetCategory = b.categoryCode
+                        showBudgetDialog = true
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -263,8 +287,11 @@ fun BudgetAndGoalsScreen(
     }
 
     if (showBudgetDialog) {
-        var selectedCat by remember { mutableStateOf(expenseCategories.firstOrNull()?.code ?: "6100") }
-        var limitDigits by remember { mutableStateOf("") }
+        val (initialCat, initialDigits) = remember(editingBudgetCategory, state.budgets, expenseCategories) {
+            resolveBudgetDialogInitial(state.budgets, expenseCategories, editingBudgetCategory)
+        }
+        var selectedCat by remember(initialCat) { mutableStateOf(initialCat) }
+        var limitDigits by remember(initialDigits) { mutableStateOf(initialDigits) }
         AlertDialog(
             onDismissRequest = { showBudgetDialog = false },
             title = { Text("Atur Anggaran Bulan Ini") },
@@ -277,7 +304,10 @@ fun BudgetAndGoalsScreen(
                         expenseCategories.forEach { cat ->
                             FilterChip(
                                 selected = selectedCat == cat.code,
-                                onClick = { selectedCat = cat.code },
+                                onClick = {
+                                    selectedCat = cat.code
+                                    limitDigits = resolveBudgetDialogInitial(state.budgets, expenseCategories, cat.code).second
+                                },
                                 modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                                 label = { Text(cat.name) },
                             )

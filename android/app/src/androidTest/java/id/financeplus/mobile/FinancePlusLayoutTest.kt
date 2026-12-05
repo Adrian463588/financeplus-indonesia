@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +29,14 @@ import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.core.designsystem.FinancePlusTheme
 import id.financeplus.mobile.core.designsystem.ThemeMode
+import id.financeplus.mobile.core.platform.KnownWorkspace
+import id.financeplus.mobile.core.platform.UserPreferences
+import id.financeplus.mobile.ui.BudgetAndGoalsScreen
 import id.financeplus.mobile.ui.ReportsScreen
+import id.financeplus.mobile.ui.SettingsScreen
+import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
+import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,5 +96,64 @@ class FinancePlusLayoutTest {
         composeRule.onNodeWithText("Rp 79.500").assertIsDisplayed()
         composeRule.onNodeWithText("Arus periode", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("6100", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsShowsFriendlySavedWorkspacesAndBudgetCardOpensPreFilledDialog() {
+        val state = FinanceUiState(
+            workspace = FfiWorkspace("pribadi-active", "Dompet Harian", FfiWorkspaceMode.PERSONAL, "IDR", "Asia/Jakarta", null, "2026-12-05T00:00:00Z"),
+            prefs = UserPreferences(
+                activeWorkspaceId = "pribadi-active",
+                workspaceDirectory = listOf(
+                    KnownWorkspace("pribadi-active", "Dompet Harian", "personal"),
+                    KnownWorkspace("perusahaan-9a8b7c6d", "Toko Maju Jaya", "business"),
+                ),
+            ),
+            budgets = listOf(
+                FfiBudgetItem("b1", "pribadi-active", "6100", "Makan & Minum", "2026-12", 1_500_000, 450_000),
+            ),
+        )
+        composeRule.setContent {
+            FinancePlusTheme(themeMode = ThemeMode.LIGHT) {
+                SettingsScreen(
+                    state = state,
+                    onBack = {},
+                    onSelectPalette = {},
+                    onSelectThemeMode = {},
+                    onToggleDynamicColor = {},
+                    onToggleBiometric = {},
+                    onSwitchWorkspace = {},
+                    onNewWorkspace = {},
+                    onExportBackup = {},
+                    onRestoreBackup = {},
+                    onDeleteWorkspace = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Toko Maju Jaya").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Mode Perusahaan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("perusahaan-9a8b7c6d").assertDoesNotExist()
+    }
+
+    @Test
+    fun budgetCardClickPrefillsExistingCategoryAndLimit() {
+        val state = FinanceUiState(
+            budgets = listOf(
+                FfiBudgetItem("b1", "pribadi-active", "6100", "Makan & Minum", "2026-12", 1_500_000, 450_000),
+            ),
+        )
+        composeRule.setContent {
+            FinancePlusTheme(themeMode = ThemeMode.LIGHT) {
+                BudgetAndGoalsScreen(
+                    state = state,
+                    onUpsertBudget = { _, _ -> },
+                    onUpsertGoal = { _, _, _, _ -> },
+                    onCreateReminder = { _, _, _, _, _, _, _ -> },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Makan & Minum").performClick()
+        composeRule.onNodeWithText("Atur Anggaran Bulan Ini").assertIsDisplayed()
+        composeRule.onNode(hasText("1.500.000", substring = true) and hasSetTextAction()).assertIsDisplayed()
     }
 }

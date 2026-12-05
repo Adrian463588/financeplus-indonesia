@@ -1,15 +1,21 @@
 package id.financeplus.mobile
 
+import id.financeplus.mobile.bridge.uniffi.FfiAccount
+import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
 import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
+import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.core.designsystem.BrandPalette
 import id.financeplus.mobile.core.designsystem.ThemeMode
 import id.financeplus.mobile.core.designsystem.formatIdrMinor
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
-import id.financeplus.mobile.ui.journalMoneyDirection
+import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.ui.JournalMoneyDirection
+import id.financeplus.mobile.ui.journalMoneyDirection
+import id.financeplus.mobile.ui.resolveBudgetDialogInitial
 import id.financeplus.mobile.ui.savingsRateLabel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FinanceUiFormatTest {
@@ -72,5 +78,27 @@ class FinanceUiFormatTest {
         assertEquals("BDG", resolveSelectedBranchId("BDG", branches))
         assertEquals("PUSAT", resolveSelectedBranchId("MISSING", branches))
         assertEquals("PUSAT", resolveSelectedBranchId("", emptyList()))
+    }
+
+    @Test
+    fun resolveBudgetDialogInitial_prefillsTargetCategoryOrExistingLimit() {
+        val categories = listOf(
+            FfiAccount("1", "ws", "6100", "Makan & Minum", FfiAccountKind.EXPENSE, FfiAccountSubtype.GENERAL, true, 0),
+            FfiAccount("2", "ws", "6110", "Transport", FfiAccountKind.EXPENSE, FfiAccountSubtype.GENERAL, true, 0),
+        )
+        val budgets = listOf(
+            FfiBudgetItem("b2", "ws", "6110", "Transport", "2026-12", 750_000, 120_000),
+        )
+        assertEquals("6110" to "750000", resolveBudgetDialogInitial(budgets, categories, "6110"))
+        assertEquals("6100" to "", resolveBudgetDialogInitial(budgets, categories, null))
+    }
+
+    @Test
+    fun resolveRemainingWorkspaceId_picksFirstSurvivingWorkspace() {
+        val remaining = listOf(
+            KnownWorkspace("perusahaan-1", "Cabang Pusat", "business"),
+        )
+        assertEquals("perusahaan-1", resolveRemainingWorkspaceId(remaining))
+        assertNull(resolveRemainingWorkspaceId(emptyList()))
     }
 }

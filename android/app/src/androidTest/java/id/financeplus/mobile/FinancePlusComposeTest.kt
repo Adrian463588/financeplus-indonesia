@@ -25,9 +25,11 @@ class FinancePlusComposeTest {
     @Test
     fun offlinePersonalAndBusinessEndToEndFlow() {
         composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithText("Mulai mencatat").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Total Kas & Rekening").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Operasional Perusahaan").fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                composeRule.onAllNodesWithText("Mulai mencatat").fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithText("Total Kas & Rekening").fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithText("Operasional Perusahaan").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
         }
 
         // Handle pre-existing Business workspace if re-run on non-wiped device

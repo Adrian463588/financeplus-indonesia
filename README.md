@@ -1,194 +1,223 @@
-# FinancePlus Indonesia
+<p align="center">
+  <img src="docs/banner.png" alt="FinancePlus Indonesia — Aplikasi Pembukuan Offline Windows dan Android" width="100%" />
+</p>
 
-**Pembukuan offline untuk Windows dan Android**
+<h1 align="center">FinancePlus Indonesia</h1>
+
+<p align="center">
+  <strong>Pembukuan berpasangan (<em>double-entry</em>) offline untuk Windows dan Android.</strong><br />
+  Catat pemasukan, pengeluaran, anggaran, piutang/utang, dan laporan keuangan langsung di perangkat Anda—tanpa akun cloud, tanpa langganan.
+</p>
+
+<p align="center">
+  <a href="#unduh-dan-pasang">Unduh (.exe &amp; .apk)</a> ·
+  <a href="#mulai-dalam-3-langkah">Cara Mulai</a> ·
+  <a href="#tampilan-desktop-windows">Menu Desktop</a> ·
+  <a href="#tampilan-mobile-android">Menu Android</a> ·
+  <a href="#panduan-pengembang">Untuk Pengembang</a>
+</p>
 
 ---
 
-## Unduh dan pasang
+## Unduh dan Pasang
 
-Pilih paket sesuai perangkat Anda. [Rilis Android v0.2.1](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.2.1) · [Rilis Windows v0.2.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.2.0)
+Rilis terbaru **`v0.3.0`** menyelaraskan aplikasi **Windows Desktop** dan **Android Mobile**. Pilih paket sesuai perangkat Anda dari halaman [Rilis v0.3.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.3.0) atau unduh langsung di bawah ini:
 
-| Platform | Berkas Unduhan | Ukuran | Cara Menggunakan |
+| Perangkat | Berkas Unduhan | Ukuran | Cara Menggunakan |
 |---|---|---|---|
-| **Windows 10/11 x64** *(Installer)* | [FinancePlus-Indonesia-0.2.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/FinancePlus-Indonesia-0.2.0-Setup-x64.exe) | `15.4 MiB` | Jalankan `.exe` untuk instalasi per pengguna (tidak memerlukan hak admin). Buka pintasan **Mode Contoh** dari Start Menu untuk mencoba data sintetis. |
-| **Windows 10/11 x64** *(Portabel)* | [FinancePlus-Indonesia-0.2.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/FinancePlus-Indonesia-0.2.0-Windows-x64.zip) | `17.2 MiB` | Ekstrak seluruh arsip ZIP ke satu folder, lalu jalankan `financeplus.exe` (atau `financeplus.exe --demo` lewat terminal). |
-| **Android 8.0+** *(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.2.1-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.1/FinancePlus-Mobile-0.2.1-Android.apk) | `≈45 MiB` | Buka APK dari pengelola berkas. Izinkan pemasangan dari sumber tersebut bila diminta Android. |
-| **SHA-256** | [Android v0.2.1](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.1/SHA256SUMS.txt) · [Windows v0.2.0](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.2.0/SHA256SUMS.txt) | | Cocokkan hash unduhan dengan `Get-FileHash` atau `sha256sum`. |
+| **Windows 10/11 (64-bit)**<br />*Installer `.exe`* | [FinancePlus-Indonesia-0.3.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.3.0/FinancePlus-Indonesia-0.3.0-Setup-x64.exe) | `15.4 MiB` | **Disarankan.** Klik dua kali berkas `.exe`, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
+| **Windows 10/11 (64-bit)**<br />*Portabel `.zip`* | [FinancePlus-Indonesia-0.3.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.3.0/FinancePlus-Indonesia-0.3.0-Windows-x64.zip) | `17.2 MiB` | Ekstrak seluruh isi folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa proses instalasi. |
+| **Android 8.0+**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.3.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.3.0/FinancePlus-Mobile-0.3.0-Android.apk) | `45.0 MiB` | Unduh di ponsel Android, izinkan instalasi aplikasi dari sumber terpercaya, lalu pasang dan buka **FinancePlus Mobile**. |
+| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.3.0/SHA256SUMS.txt) | — | Opsional untuk memastikan keaslian berkas setelah unduhan selesai (`certutil -hashfile <berkas> SHA256`). |
 
 > [!NOTE]
-> APK Android memakai kunci pratinjau. EXE dan installer Windows belum memakai Authenticode. SQLite Android berada di sandbox aplikasi. Kunci tanda tangan perangkat, lampiran bukti, berkas pertukaran `.fplus`, dan cadangan `.fplusbak` memakai proteksi terpisah sesuai jenis berkasnya. Database Windows pada rilis ini belum terenkripsi penuh.
+> Berkas `.exe` dan `.apk` memakai penandatanganan lokal untuk pratinjau rilis terbuka, bukan sertifikat komersial berbayar. Saat Windows SmartScreen atau Android Play Protect meminta konfirmasi pertama kali, pilih jalankan/pasang bila checksum cocok dengan `SHA256SUMS.txt` atau bangun langsung dari kode sumber di repo ini.
 
 ---
 
-## Ringkasan Ekosistem
+## Mulai dalam 3 Langkah
 
-FinancePlus Indonesia menggabungkan **aplikasi pembukuan desktop Windows (`financeplus.exe`)** berbasis Rust + Iced native dengan **aplikasi mobile Android (`FinancePlus Mobile .apk`)** berbasis Jetpack Compose yang berbagi domain akuntansi inti (`crates/finance-core` & `crates/finance-ffi` lewat UniFFI):
+1. **Pilih perangkat Anda**
+   - Di **Windows**, buka **FinancePlus Indonesia** untuk pencatatan lengkap perusahaan/UMKM, impor nota/Excel/PDF, neraca, laba rugi, audit, dan ekspor ke spreadsheet.
+   - Di **Android**, pilih mode **Pribadi** (dompet harian, anggaran, target tabungan, pengingat tagihan) atau mode **Perusahaan** (catat transaksi cabang, tutup kasir POS harian, dan stok opname lapangan).
+2. **Catat transaksi dengan cepat**
+   - Gunakan tombol **Catat transaksi** atau **Scan Struk / OCR** secara offline tanpa mengunggah bukti foto ke server pihak ketiga.
+   - Pembukuan berpasangan memastikan transfer antar-dompet tidak dihitung ganda sebagai pemasukan atau pengeluaran.
+3. **Cadangkan atau tukar data tanpa internet**
+   - Buat file cadangan terenkripsi **`.fplusbak`** dengan kata sandi pilihan Anda kapan saja melalui menu **Pengaturan**.
+   - Jika memakai Windows dan Android bersamaan, gunakan kontainer terenkripsi **`.fplus`** di menu **Pengaturan / Sinkron** untuk memindahkan catatan cabang via kabel, flashdisk, atau Bluetooth.
 
-- **Desktop Windows (`.exe`):** Impor bukti XLSX/DOCX/PDF/gambar dengan OCR lokal `ocrs`, verifikasi bukti, posting jurnal berpasangan, koreksi pembalik, penguncian periode, ekspor laporan PDF/XLSX/CSV, pemeriksaan rantai hash audit, dan panel **Pertukaran Mobile (`.fplus`)**.
-- **Mobile Android (`.apk`):** Mendukung **Mode Pribadi** (dompet, catat transaksi cepat & split kategori, anggaran bulanan, tabungan, pengingat tagihan, laporan harian–tahunan, PDF/CSV, cadangan terenkripsi `.fplusbak`) serta **Mode Perusahaan** (capture cabang, tutup kasir POS + variance, stok opname, brankas bukti OCR ML Kit, dan pertukaran `.fplus` terenkripsi AEAD & bertanda tangan Ed25519 ke desktop).
+<details>
+<summary>Checklist kode checksum SHA-256 rilis v0.3.0</summary>
 
----
+```text
+4ef398dcc8df4c941efaa3ddb76d8e1156965b1b95c5c75b00836eb44f207adc  FinancePlus-Indonesia-0.3.0-Setup-x64.exe
+2d987efd5e41714a26d3781e286d0d9dd925124dab12f06781810836db8cfb03  FinancePlus-Indonesia-0.3.0-Windows-x64.zip
+25dc539234672439aaaab7cdd0766bc7028c0ae38356b52af59da4d704a3278c  FinancePlus-Mobile-0.3.0-Android.apk
+```
 
-## Menu & Screenshot — Desktop Windows (`financeplus.exe`)
-
-### 1. Ringkasan (`F1`)
-Pilih tahun buku dan rentang waktu (`Tahunan`, `Kuartalan`, `Bulanan`). Menampilkan KPI `Pendapatan`, `Laba periode`, `Kas & bank per akhir periode`, `Beban dan HPP`, grafik ringkas, serta antrean **Perlu ditinjau**.
-
-![Menu Ringkasan Desktop Windows](docs/screenshots/ringkasan.png)
-
-### 2. Dokumen (`F2`)
-Klik **Impor bukti** untuk membaca XLSX dan DOCX secara langsung atau memindai PDF/PNG/JPEG dengan OCR lokal. Cocokkan pemasok, nomor bukti, tanggal, dan nominal sebelum klik **Simpan verifikasi**. Format contoh tersedia di [template Excel, Word, dan PDF](templates/README.md).
-
-![Menu Dokumen Desktop Windows](docs/screenshots/dokumen.png)
-
-### 3. Akuntansi (`F3`)
-Buat **Jurnal baru** secara manual atau dari bukti terverifikasi dengan validasi debit = kredit otomatis. Klik entri pada daftar untuk melihat rincian baris posting atau membuat **Jurnal pembalik**.
-
-![Menu Akuntansi Desktop Windows](docs/screenshots/akuntansi.png)
-
-### 4. Laporan (`F4`)
-Tinjau **Posisi keuangan**, **Laba rugi**, dan **Neraca saldo** sesuai rentang periode. Ekspor laporan ke **CSV**, **XLSX** (angka presisi desimal), maupun **PDF**.
-
-![Menu Laporan Desktop Windows](docs/screenshots/laporan.png)
-
-### 5. Audit (`F5`)
-Menampilkan log kronologis impor bukti, verifikasi, posting jurnal, koreksi, dan penguncian periode. Klik **Periksa rantai hash** untuk memverifikasi integritas urutan hash lokal.
-
-![Menu Audit Desktop Windows](docs/screenshots/audit.png)
-
-### 6. Pengaturan & Pertukaran Mobile `.fplus` (`F6`)
-Ubah nama entitas, tema terang/gelap, kunci periode penutupan, buat/pulihkan cadangan lokal, dan kelola **Pertukaran Mobile (.fplus)** untuk sinkronisasi luring dua arah dengan Android (`Ekspor Referensi` & `Impor & Tinjau`).
-
-![Menu Pengaturan Desktop Windows](docs/screenshots/pengaturan.png)
+</details>
 
 ---
 
-## Menu & Screenshot — Mobile Android (`FinancePlus-Mobile.apk`)
+## Tampilan Desktop Windows
 
-Tangkapan di bawah berasal dari build QA Android `v0.2.1` pada Samsung Galaxy S20 Ultra dengan Android 13. Pembukuan tangkapan dimulai dari kondisi kosong. [Panduan pengguna](docs/MOBILE_USER_GUIDE.md) · [Catatan rilis Android](specs/RELEASE-v0.2.1.md)
+Aplikasi desktop memiliki 6 menu utama yang bisa dibuka langsung lewat sidebar kiri atau tombol **`F1`–`F6`**.
 
-### Mode Pribadi & Onboarding
+### 1. Ringkasan (`F1`) & Dokumen (`F2`)
 
-| Mulai mencatat | Beranda Pribadi |
+| Ringkasan (`F1`) | Dokumen (`F2`) |
 |---|---|
-| <img src="docs/screenshots/mobile/01_onboarding.png" width="220" alt="Pemilihan ruang kerja dan rekening awal"/> | <img src="docs/screenshots/mobile/02_personal_beranda.png" width="220" alt="Ringkasan pembukuan pribadi"/> |
-| Pilih **Pribadi** atau **Perusahaan**, atur rekening awal, atau pulihkan cadangan. | Lihat saldo dan aktivitas. Buka **Catat transaksi** atau **Dompet & Rekening** dari sini. |
+| ![Ringkasan Desktop](docs/screenshots/ringkasan.png) | ![Dokumen Desktop](docs/screenshots/dokumen.png) |
+| Menampilkan kas & bank akhir, pendapatan, laba periode, beban, ringkasan grafik batang, dan dokumen yang perlu ditinjau. | Mengimpor PDF, gambar struk, Word (`.docx`), dan Excel (`.xlsx`), membaca nominal/tanggal secara offline dengan OCR lokal (`ocrs`), dan menyimpan bukti asli agar siap dipakai ke jurnal. |
 
-| Catat transaksi | Catatan |
+### 2. Akuntansi (`F3`) & Laporan (`F4`)
+
+| Akuntansi (`F3`) | Laporan (`F4`) |
 |---|---|
-| <img src="docs/screenshots/mobile/03_personal_quick_entry.png" width="220" alt="Formulir cepat untuk input transaksi"/> | <img src="docs/screenshots/mobile/04_personal_catatan.png" width="220" alt="Daftar dan pencarian transaksi pribadi"/> |
-| Isi nominal, dompet dan kategori. Gunakan kamera atau galeri untuk membaca struk dan tinjau hasilnya. | Cari transaksi menurut keterangan, lihat rincian, atau buat pembalik. |
+| ![Akuntansi Desktop](docs/screenshots/akuntansi.png) | ![Laporan Desktop](docs/screenshots/laporan.png) |
+| Menyusun jurnal debit/kredit seimbang, memperingatkan jika beban atau modal tercatat terbalik, mendukung jurnal pembalik, dan menampilkan daftar akun. | Menyajikan Laba Rugi, Neraca, serta Arus Kas & ekuitas berdasarkan periode tahunan, kuartalan, atau bulanan, lengkap dengan ekspor ke PDF dan spreadsheet (`.xlsx`). |
 
-| Anggaran | Laporan |
+### 3. Audit (`F5`) & Pengaturan (`F6`)
+
+| Audit (`F5`) | Pengaturan (`F6`) |
 |---|---|
-| <img src="docs/screenshots/mobile/05_personal_anggaran.png" width="220" alt="Anggaran bulanan dan tujuan tabungan"/> | <img src="docs/screenshots/mobile/06_personal_laporan.png" width="220" alt="Pemilih periode dan opsi ekspor laporan"/> |
-| Buat batas per kategori, tujuan tabungan, atau pengingat tagihan. | Pilih harian, mingguan, bulanan, kuartalan, atau tahunan. Ekspor PDF, CSV, atau `.fplus`. |
-
-| Dompet & Rekening | Pengaturan |
-|---|---|
-| <img src="docs/screenshots/mobile/07_personal_dompet.png" width="220" alt="Saldo dan kategori dompet serta rekening"/> | <img src="docs/screenshots/mobile/12_pengaturan.png" width="220" alt="Pengaturan tema dan keamanan Android"/> |
-| Lihat saldo kas, bank, dompet digital, piutang, dan utang. Gunakan tombol tambah untuk membuka dompet baru. | Ubah tema, aktifkan kunci aplikasi, pilih ruang kerja, atau buat cadangan. |
-
-### Mode Perusahaan
-
-| Beranda Cabang | Aktivitas |
-|---|---|
-| <img src="docs/screenshots/mobile/08_business_beranda.png" width="220" alt="Beranda cabang dengan impor dan aksi cepat"/> | <img src="docs/screenshots/mobile/09_business_aktivitas.png" width="220" alt="Antrean aktivitas dan pencatatan cabang"/> |
-| Pilih cabang, impor ringkasan desktop, atau buka formulir hitung kas POS dan stok opname. | Periksa draf biaya, faktur, hitung kas, dan catatan stok opname. |
-
-| Dokumen | Sinkron |
-|---|---|
-| <img src="docs/screenshots/mobile/10_business_dokumen.png" width="220" alt="Dokumen bukti dengan pilihan kamera dan galeri"/> | <img src="docs/screenshots/mobile/11_business_sinkron.png" width="220" alt="Impor dan ekspor paket FinancePlus"/> |
-| Pilih **Ambil foto** atau **Pilih foto**. Tinjau tanggal dan nominal sebelum menyimpan bukti. | Ekspor antrean terenkripsi untuk ditinjau di Windows. Impor balasan dan ringkasan terbaru lewat `.fplus`. |
+| ![Audit Desktop](docs/screenshots/audit.png) | ![Pengaturan Desktop](docs/screenshots/pengaturan.png) |
+| Menampilkan riwayat jurnal terkunci, dokumen pendukung tiap transaksi, dan informasi akun/periode sehingga penelusuran bukti tetap mudah. | Mengatur nama usaha, tema terang/gelap, penguncian periode tutup buku, cadangan database lokal, dan panel **Pertukaran Mobile (`.fplus`)** untuk sinkronisasi dengan Android. |
 
 ---
 
-## Alur pengguna dan skema data
+## Tampilan Mobile Android
 
-Alur Android
+Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile](docs/MOBILE_USER_GUIDE.md).
+
+### A. Memulai & Mode Pribadi
+
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <strong>1. Mulai Mencatat</strong><br />
+      <img src="docs/screenshots/mobile/01_onboarding.png" alt="Layar awal pilih mode Pribadi atau Perusahaan" width="220" /><br />
+      <sub>Pilih mode Pribadi atau Perusahaan, isi saldo awal, atau pulihkan file cadangan <code>.fplusbak</code>.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>2. Beranda Pribadi</strong><br />
+      <img src="docs/screenshots/mobile/02_personal_beranda.png" alt="Beranda pribadi saldo dan pemasukan pengeluaran" width="220" /><br />
+      <sub>Pantau total kas, perbandingan pemasukan vs pengeluaran, progres anggaran, dan transaksi terbaru.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>3. Catat &amp; Scan Struk</strong><br />
+      <img src="docs/screenshots/mobile/03_personal_quick_entry.png" alt="Formulir catat transaksi cepat dan scan struk" width="220" /><br />
+      <sub>Catat keluar/masuk/transfer, bagi kategori (split), atau baca nominal otomatis lewat Scan Struk / Galeri OCR.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>4. Daftar Catatan</strong><br />
+      <img src="docs/screenshots/mobile/04_personal_catatan.png" alt="Daftar riwayat transaksi dan pencarian" width="220" /><br />
+      <sub>Cari transaksi berdasarkan kata kunci atau tanggal dan buka rincian untuk membuat jurnal koreksi.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="25%" align="center">
+      <strong>5. Anggaran &amp; Target</strong><br />
+      <img src="docs/screenshots/mobile/05_personal_anggaran.png" alt="Anggaran bulanan, target tabungan, dan pengingat tagihan" width="220" /><br />
+      <sub>Ketuk kartu anggaran untuk ubah batas, pantau target tabungan, dan catat jadwal pengingat tagihan.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>6. Laporan Pribadi</strong><br />
+      <img src="docs/screenshots/mobile/06_personal_laporan.png" alt="Laporan arus bersih, rasio tabungan, dan rincian akun" width="220" /><br />
+      <sub>Lihat arus bersih, rasio tabungan, rincian per kategori, lalu ekspor ke PDF, CSV, atau paket <code>.fplus</code>.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>7. Dompet &amp; Rekening</strong><br />
+      <img src="docs/screenshots/mobile/07_personal_dompet.png" alt="Daftar dompet tunai, rekening bank, e-wallet, dan utang" width="220" /><br />
+      <sub>Kelompokkan tunai, rekening bank, e-wallet, piutang, dan kartu kredit sambil melihat kekayaan bersih.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>12. Pengaturan &amp; Backup</strong><br />
+      <img src="docs/screenshots/mobile/12_pengaturan.png" alt="Pengaturan tampilan, biometrik, kelola ruang kerja, dan cadangan" width="220" /><br />
+      <sub>Atur palet warna, tema, kunci biometrik, kelola ruang kerja tersimpan, serta cadangan terenkripsi <code>.fplusbak</code>.</sub>
+    </td>
+  </tr>
+</table>
+
+### B. Mode Perusahaan & Sinkronisasi Windows ↔ Android
+
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <strong>8. Beranda Perusahaan</strong><br />
+      <img src="docs/screenshots/mobile/08_business_beranda.png" alt="Beranda perusahaan dan ringkasan cabang" width="220" /><br />
+      <sub>Pilih cabang, pantau jumlah antrean transaksi lapangan, atau jalankan hitung kasir POS &amp; stok opname.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>9. Aktivitas Cabang</strong><br />
+      <img src="docs/screenshots/mobile/09_business_aktivitas.png" alt="Daftar capture biaya dan tutup kasir POS" width="220" /><br />
+      <sub>Tinjau draf biaya, faktur, dan hasil selisih tutup kasir POS harian sebelum dikirim ke komputer kantor.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>10. Dokumen Terenkripsi</strong><br />
+      <img src="docs/screenshots/mobile/10_business_dokumen.png" alt="Brankas dokumen nota foto terenkripsi" width="220" /><br />
+      <sub>Foto dan simpan bukti nota secara terenkripsi langsung di ruang penyimpanan lokal perangkat.</sub>
+    </td>
+    <td width="25%" align="center">
+      <strong>11. Sinkron ke Windows</strong><br />
+      <img src="docs/screenshots/mobile/11_business_sinkron.png" alt="Menu ekspor dan impor paket terenkripsi .fplus" width="220" /><br />
+      <sub>Ekspor antrean cabang atau impor laporan resmi dari Windows memakai kontainer terenkripsi <code>.fplus</code>.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Alur Data Offline (Windows ↔ Android)
 
 ```mermaid
 flowchart LR
-    A[Pilih ruang kerja] -->|Pribadi| B[Catat transaksi atau periksa OCR struk]
-    B --> C[(Jurnal lokal)]
-    C --> D[Saldo dan laporan]
-    A -->|Perusahaan| E[Catat biaya, hitung kas, atau stok opname]
-    E --> F[Ekspor antrean .fplus]
-    F --> G[Tinjau dan posting di Windows]
-    G --> H[Impor balasan dan ringkasan ke Android]
+  D[FinancePlus Windows<br/>SQLite Lokal + OCR] -->|"Ekspor Referensi &amp; Snapshot (.fplus)"| M[FinancePlus Mobile<br/>Mode Pribadi / Perusahaan]
+  M -->|"Catat Lapangan / POS / Foto Struk"| Q[Antrean Terenkripsi<br/>ChaCha20-Poly1305 + Keystore]
+  Q -->|"Ekspor Antrean (.fplus)"| R[Tinjau &amp; Setujui di Desktop]
+  R -->|"Simpan ACK &amp; Laporan Terbaru (.fplus)"| M
 ```
 
-Alur Windows
-
-```mermaid
-flowchart TD
-    A[Pilih atau buat pembukuan] --> B{Sumber transaksi}
-    B -->|Berkas| C[Impor XLSX DOCX PDF JPG atau PNG]
-    C --> D[Ekstraksi lokal dan checksum bukti]
-    D --> E[Verifikasi pemasok nomor tanggal dan nominal]
-    E --> F[Isi akun debit dan kredit]
-    B -->|Jurnal manual| F
-    F --> G{Jurnal berimbang dan periode terbuka?}
-    G -->|Perlu koreksi| F
-    G -->|Konfirmasi posting| H[(Posting dan audit di SQLite)]
-    H --> I[Ringkasan dan laporan]
-    H --> J[Cadangan terverifikasi]
-    H --> K[Koreksi melalui jurnal pembalik]
-```
-
-```mermaid
-erDiagram
-    DOCUMENT |o--o| JOURNAL : "bukti transaksi"
-    JOURNAL ||--|{ POSTING : "baris debit kredit"
-    ACCOUNT ||--o{ POSTING : "akun buku besar"
-    JOURNAL |o--o| JOURNAL : "membalik"
-    AUDIT_EVENT |o--o| AUDIT_EVENT : "hash sebelumnya"
-    DOCUMENT {
-        integer id PK
-        string sha256 UK
-        string kind
-        blob original
-        boolean reviewed
-    }
-    JOURNAL {
-        integer id PK
-        integer document_id FK
-        integer reversal_of FK
-        string business_date
-        string request_key UK
-    }
-    POSTING {
-        integer journal_id PK,FK
-        integer line_no PK
-        string account_code FK
-        integer debit
-        integer credit
-    }
-    ACCOUNT {
-        string code PK
-        string name
-        string kind
-    }
-    AUDIT_EVENT {
-        integer seq PK
-        string action
-        string previous_hash
-        string hash UK
-    }
-```
+- **Privasi lokal:** Tidak ada server cloud atau pelacakan analitik. Kunci master Android disimpan di **Android Keystore**, sedangkan paket pertukaran `.fplus` dan cadangan `.fplusbak` dilindungi **Argon2id + ChaCha20-Poly1305** serta tanda tangan digital **Ed25519**.
 
 ---
 
-## Pengembangan, Build & Verifikasi
+## Panduan Pengembang
 
-- **Desktop Windows (`.exe`):** Gunakan Rust (`edition = "2024"`) target `x86_64-pc-windows-msvc` serta Visual Studio C++ Build Tools.
-  - Uji workspace: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, dan `./scripts/security.ps1`.
-  - Jalankan demo: `cargo run --release --locked -- --demo` atau `powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -MakeNsis <path\to\makensis.exe> -Version 0.2.0`.
-- **Android JNI & APK (`.apk`):**
-  - Build library native `.so` & binding UniFFI: `powershell -ExecutionPolicy Bypass -File scripts/build-android-rust.ps1` (`arm64-v8a` & `x86_64`, 16 KB ELF alignment).
-  - Unit test, lint & build APK: `cd android; .\gradlew.bat :core:designsystem:testDebugUnitTest :core:platform:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease`.
-- **Dokumen & Laporan Audit:** [Rilis v0.2.0](specs/RELEASE-v0.2.0.md), [Panduan Desktop](PANDUAN.md), [Panduan Mobile](docs/MOBILE_USER_GUIDE.md), [Arsitektur](ARCHITECTURE.md), [Batas Regulasi](COMPLIANCE.md), [Verifikasi Mobile](specs/mobile/VERIFICATION.md), [Laporan Validasi UI/UX & Rust Hardening](specs/mobile/changes/android-professional-redesign-rust-hardening/VALIDATION_REPORT.md).
+<details>
+<summary>Buka perintah build, struktur repositori, dan dokumentasi teknis lengkap</summary>
 
-## Author
+### Struktur Utama
 
-Dibuat oleh [Adrian463588](https://github.com/Adrian463588).
+- `src/` — Aplikasi desktop Windows (`iced`, SQLite lokal, OCR `ocrs` / `rten`, ekspor PDF & XLSX).
+- `crates/finance-core/` — Mesin pembukuan berpasangan, validasi transaksi, pelaporan, parser OCR, kriptografi (`Argon2id`, `ChaCha20-Poly1305`, `Ed25519`), kontainer `.fplus`, dan backup `.fplusbak`.
+- `crates/finance-ffi/` — Jembatan native Android melalui UniFFI (`libfinance_ffi.so` untuk `arm64-v8a` & `x86_64`).
+- `android/` — Aplikasi Android Jetpack Compose Material 3 (`core/designsystem`, `core/bridge`, `core/platform`, `app`).
+
+### Perintah Verifikasi Lokal (Windows PowerShell)
+
+```powershell
+# 1. Rust & Aplikasi Desktop
+cargo fmt --check
+cargo clippy --workspace --locked -- -D warnings
+cargo test --workspace --locked
+./scripts/security.ps1
+cargo build --release --locked
+
+# 2. Paket Installer .exe & ZIP Portabel (memerlukan NSIS & model OCR di output/models/)
+./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 0.3.0
+
+# 3. Binding Rust -> Kotlin NDK & Aplikasi Android
+./scripts/build-android-rust.ps1
+Set-Location android
+./gradlew.bat :core:designsystem:testDebugUnitTest :core:platform:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+```
+
+### Dokumentasi Teknis Terkait
+
+- [Arsitektur Sistem](ARCHITECTURE.md) &middot; [Aturan Bisnis & Akuntansi](BUSINESS_RULES.md) &middot; [Model Data SQLite](DATA_MODEL.md)
+- [Model Ancaman & Kriptografi](SECURITY.md) &middot; [Panduan Desain UI](DESIGN.md) &middot; [Panduan Mobile](docs/MOBILE_USER_GUIDE.md)
+- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v0.3.0](specs/RELEASE-v0.3.0.md)
+
+</details>

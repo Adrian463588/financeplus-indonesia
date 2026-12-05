@@ -436,9 +436,11 @@ private fun FinancePlusAppRoot(
                             pendingPassphrase = pass
                             restoreBackupLauncher.launch(arrayOf("*/*"))
                         },
-                        onDeleteWorkspace = {
-                            showSettings = false
-                            viewModel.deleteActiveWorkspace(context)
+                        onDeleteWorkspace = { workspaceId ->
+                            if (workspaceId == state.workspace.id) {
+                                showSettings = false
+                            }
+                            viewModel.deleteWorkspace(workspaceId)
                         },
                     )
                     showWallets -> WalletsScreen(

@@ -119,7 +119,7 @@ class FinanceViewModel(
                     )
                 }
                 loadedWorkspaceId = ws.id
-                prefsRepo.setActiveWorkspace(ws.id, if (mode == FfiWorkspaceMode.PERSONAL) "personal" else "business")
+                prefsRepo.setActiveWorkspace(ws.id, if (mode == FfiWorkspaceMode.PERSONAL) "personal" else "business", ws.name)
                 loadWorkspaceData(ws.id)
                 _uiState.update { it.copy(needsOnboarding = false) }
             }
@@ -134,6 +134,7 @@ class FinanceViewModel(
                 prefsRepo.setActiveWorkspace(
                     ws.id,
                     if (ws.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business",
+                    ws.name,
                 )
                 loadWorkspaceData(ws.id)
             }
@@ -556,6 +557,7 @@ class FinanceViewModel(
                     prefsRepo.setActiveWorkspace(
                         ws.id,
                         if (ws.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business",
+                        ws.name,
                     )
                     loadWorkspaceData(ws.id)
                     _uiState.update { it.copy(needsOnboarding = false, statusBanner = "Cadangan berhasil dipulihkan") }
@@ -566,22 +568,48 @@ class FinanceViewModel(
         }
     }
 
-    fun deleteActiveWorkspace(context: Context) {
-        val wsId = _uiState.value.workspace?.id ?: return
+    fun deleteWorkspace(workspaceId: String) {
         viewModelScope.launch {
             runAction {
-                repo.deleteWorkspaceData(wsId)
-                loadedWorkspaceId = null
-                prefsRepo.clearAll()
-                _uiState.update {
-                    FinanceUiState(
-                        isLoading = false,
-                        needsOnboarding = true,
-                        prefs = UserPreferences(),
-                        reportAnchorDate = today,
-                        reportCustomEndDate = today,
-                        statusBanner = "Data ruang kerja dihapus",
-                    )
+                val currentState = _uiState.value
+                val deletingActive = currentState.workspace?.id == workspaceId
+                val deletedName = currentState.prefs.workspaceDirectory
+                    .firstOrNull { it.id == workspaceId }?.name
+                    ?: if (deletingActive) currentState.workspace?.name else workspaceId
+
+                repo.deleteWorkspaceData(workspaceId)
+                val remaining = prefsRepo.removeKnownWorkspace(workspaceId)
+
+                if (deletingActive) {
+                    val nextId = resolveRemainingWorkspaceId(remaining)
+                    if (nextId != null) {
+                        val nextWs = repo.openExisting(nextId)
+                        loadedWorkspaceId = nextWs.id
+                        val nextMode = if (nextWs.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business"
+                        prefsRepo.setActiveWorkspace(nextWs.id, nextMode, nextWs.name)
+                        loadWorkspaceData(nextWs.id)
+                        _uiState.update {
+                            it.copy(statusBanner = "Ruang kerja $deletedName dihapus, beralih ke ${nextWs.name}")
+                        }
+                    } else {
+                        loadedWorkspaceId = null
+                        _uiState.update { prev ->
+                            FinanceUiState(
+                                isLoading = false,
+                                needsOnboarding = true,
+                                prefs = prev.prefs.copy(
+                                    activeWorkspaceId = "",
+                                    knownWorkspaces = emptyList(),
+                                    workspaceDirectory = emptyList(),
+                                ),
+                                reportAnchorDate = today,
+                                reportCustomEndDate = today,
+                                statusBanner = "Ruang kerja $deletedName dihapus",
+                            )
+                        }
+                    }
+                } else {
+                    _uiState.update { it.copy(statusBanner = "Ruang kerja $deletedName dihapus") }
                 }
             }
         }
@@ -611,6 +639,10 @@ class FinanceViewModel(
     private suspend fun loadWorkspaceData(workspaceId: String) {
         runCatching {
             val ws = repo.openExisting(workspaceId)
+            val wsMode = if (ws.mode == FfiWorkspaceMode.PERSONAL) "personal" else "business"
+            if (_uiState.value.prefs.workspaceDirectory.none { it.id == ws.id && it.name == ws.name && it.mode == wsMode }) {
+                prefsRepo.upsertWorkspaceMeta(ws.id, wsMode, ws.name)
+            }
             val accounts = repo.getAccounts(workspaceId)
             val journals = repo.listJournals(workspaceId, _uiState.value.searchQuery.ifBlank { null })
             val evidence = repo.listEvidence(workspaceId)
