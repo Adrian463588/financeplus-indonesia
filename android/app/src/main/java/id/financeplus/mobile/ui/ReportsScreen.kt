@@ -84,6 +84,7 @@ fun ReportsScreen(
     onExportSyncV2: () -> Unit = {},
     onImportSyncV2: () -> Unit = {},
     onPayBill: (String) -> Unit = {},
+    onOpenWealthLab: () -> Unit = {},
 ) {
     val semantic = LocalFinanceSemanticColors.current
     val rep = state.report
@@ -433,6 +434,21 @@ fun ReportsScreen(
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
                     ) { Text("Impor Sync v2/v3") }
                 }
+            }
+        }
+
+        item {
+            FinancePanel {
+                Text("Lab Kekayaan & Pareto 80/20", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Buka analisis Vital Few, kebijakan roll-over amplop, komparator Avalanche vs Snowball, proyeksi 90 hari & Monte Carlo, serta ekspor QIF.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = onOpenWealthLab,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Buka Lab Kekayaan") }
             }
         }
     }

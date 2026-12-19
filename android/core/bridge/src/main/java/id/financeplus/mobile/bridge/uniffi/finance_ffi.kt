@@ -850,6 +850,48 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -877,7 +919,11 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_finance_ffi_fn_method_financeengine_check_receipt_duplicate(`ptr`: Pointer,`orderId`: RustBuffer.ByValue,`phashHex`: RustBuffer.ByValue,`merchant`: RustBuffer.ByValue,`grandTotalMinor`: Long,`occurredDate`: RustBuffer.ByValue,`occurredTime`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_compare_debt_payoff(`ptr`: Pointer,`extraMonthlyMinor`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_compute_and_save_ai_insights(`ptr`: Pointer,`anchorDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_compute_rebalancing(`ptr`: Pointer,`nextContributionMinor`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_confirm_receipt_expense(`ptr`: Pointer,`queueId`: RustBuffer.ByValue,`evidenceId`: RustBuffer.ByValue,`phashHex`: RustBuffer.ByValue,`draft`: RustBuffer.ByValue,`paymentWalletCode`: RustBuffer.ByValue,`splitMixedBasket`: Byte,`learnRule`: Byte,`userNote`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -887,6 +933,10 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_create_workspace(`ptr`: Pointer,`name`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,`currency`: RustBuffer.ByValue,`timezone`: RustBuffer.ByValue,`entityId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_delete_debt(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_finance_ffi_fn_method_financeengine_delete_holding(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_finance_ffi_fn_method_financeengine_delete_merchant_rule(`ptr`: Pointer,`ruleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_finance_ffi_fn_method_financeengine_delete_receipt_queue_item(`ptr`: Pointer,`queueId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -913,9 +963,17 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_export_personal_sync_v3_fplus(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`anchorDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_export_personal_sync_v4_fplus(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`anchorDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_export_qif(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_export_report_csv(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`startDate`: RustBuffer.ByValue,`endDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_get_cashflow_forecast_90d(`ptr`: Pointer,`startDate`: RustBuffer.ByValue,`minBufferMinor`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_get_monthly_recap(`ptr`: Pointer,`anchorDate`: RustBuffer.ByValue,`trendMonths`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_get_pareto_analysis(`ptr`: Pointer,`startDate`: RustBuffer.ByValue,`endDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_get_personal_analytics(`ptr`: Pointer,`anchorDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -929,6 +987,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_import_personal_sync_v2_fplus(`ptr`: Pointer,`passphrase`: RustBuffer.ByValue,`packageBytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_import_qif(`ptr`: Pointer,`qifContent`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     fun uniffi_finance_ffi_fn_method_financeengine_latest_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_list_accounts(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -941,7 +1001,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_list_category_buckets(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_list_debts(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_list_envelope_configs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_list_evidence(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_list_fx_rates(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_list_holdings(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_list_journals(`ptr`: Pointer,`searchQuery`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -989,6 +1057,14 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_upsert_budget(`ptr`: Pointer,`categoryCode`: RustBuffer.ByValue,`monthYm`: RustBuffer.ByValue,`limitMinor`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_finance_ffi_fn_method_financeengine_upsert_debt(`ptr`: Pointer,`id`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`isReceivable`: Byte,`principalMinor`: Long,`annualRateBps`: Long,`minPaymentMinor`: Long,`dueDay`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_upsert_envelope_config(`ptr`: Pointer,`categoryCode`: RustBuffer.ByValue,`rolloverPolicy`: RustBuffer.ByValue,`reserveLocked`: Byte,`fixedReserveMinor`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_upsert_fx_rate(`ptr`: Pointer,`currencyCode`: RustBuffer.ByValue,`rateToIdrMicro`: Long,`asOfDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_method_financeengine_upsert_holding(`ptr`: Pointer,`id`: RustBuffer.ByValue,`assetClass`: RustBuffer.ByValue,`label`: RustBuffer.ByValue,`valueMinor`: Long,`targetWeightBps`: Long,`goldWeightMg`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_upsert_merchant_rule(`ptr`: Pointer,`merchantPattern`: RustBuffer.ByValue,`itemKeyword`: RustBuffer.ByValue,`targetCategoryCode`: RustBuffer.ByValue,`targetBucket`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_method_financeengine_upsert_savings_goal(`ptr`: Pointer,`id`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`targetMinor`: Long,`currentMinor`: Long,`targetDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -999,8 +1075,16 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_func_parse_ocr_text_preview(`rawText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_func_parse_voice_expense(`transcript`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_func_preview_future_value(`initialMinor`: Long,`monthlyContribMinor`: Long,`annualReturnBps`: Long,`inflationBps`: Long,`years`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_func_preview_indonesian_receipt(`rawOcrText`: RustBuffer.ByValue,`source`: RustBuffer.ByValue,`fallbackDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_func_preview_monte_carlo(`seed`: Int,`initialMinor`: Long,`monthlyIncomeMinor`: Long,`monthlyExpenseMeanMinor`: Long,`monthlyExpenseStdMinor`: Long,`annualReturnBps`: Long,`annualReturnVolBps`: Long,`months`: Int,`goalMinor`: Long,`runs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_finance_ffi_fn_func_preview_opportunity_cost_fv(`principalMinor`: Long,`annualRateBps`: Long,`years`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
     fun uniffi_finance_ffi_fn_func_preview_salary_split(`totalIncomeMinor`: Long,`preset`: RustBuffer.ByValue,`customBuckets`: RustBuffer.ByValue,`cascadeEfToInvestment`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_finance_ffi_fn_func_redact_pii_preview(`rawText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1127,7 +1211,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_func_parse_ocr_text_preview(
     ): Short
+    fun uniffi_finance_ffi_checksum_func_parse_voice_expense(
+    ): Short
+    fun uniffi_finance_ffi_checksum_func_preview_future_value(
+    ): Short
     fun uniffi_finance_ffi_checksum_func_preview_indonesian_receipt(
+    ): Short
+    fun uniffi_finance_ffi_checksum_func_preview_monte_carlo(
+    ): Short
+    fun uniffi_finance_ffi_checksum_func_preview_opportunity_cost_fv(
     ): Short
     fun uniffi_finance_ffi_checksum_func_preview_salary_split(
     ): Short
@@ -1139,7 +1231,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_check_receipt_duplicate(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_compare_debt_payoff(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_compute_and_save_ai_insights(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_compute_rebalancing(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_confirm_receipt_expense(
     ): Short
@@ -1148,6 +1244,10 @@ internal interface UniffiLib : Library {
     fun uniffi_finance_ffi_checksum_method_financeengine_create_recurring_reminder(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_create_workspace(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_delete_debt(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_delete_holding(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_delete_merchant_rule(
     ): Short
@@ -1175,9 +1275,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_export_personal_sync_v3_fplus(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_export_personal_sync_v4_fplus(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_export_qif(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_export_report_csv(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_get_cashflow_forecast_90d(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_get_monthly_recap(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_get_pareto_analysis(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_get_personal_analytics(
     ): Short
@@ -1191,6 +1299,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_import_personal_sync_v2_fplus(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_import_qif(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_latest_snapshot(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_list_accounts(
@@ -1203,7 +1313,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_list_category_buckets(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_list_debts(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_list_envelope_configs(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_list_evidence(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_list_fx_rates(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_list_holdings(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_list_journals(
     ): Short
@@ -1251,6 +1369,14 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_upsert_budget(
     ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_upsert_debt(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_upsert_envelope_config(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_upsert_fx_rate(
+    ): Short
+    fun uniffi_finance_ffi_checksum_method_financeengine_upsert_holding(
+    ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_upsert_merchant_rule(
     ): Short
     fun uniffi_finance_ffi_checksum_method_financeengine_upsert_savings_goal(
@@ -1283,7 +1409,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_finance_ffi_checksum_func_parse_ocr_text_preview() != 31787.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_func_parse_voice_expense() != 17186.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_func_preview_future_value() != 6621.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_func_preview_indonesian_receipt() != 33747.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_func_preview_monte_carlo() != 52087.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_func_preview_opportunity_cost_fv() != 59872.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_func_preview_salary_split() != 39466.toShort()) {
@@ -1301,7 +1439,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_check_receipt_duplicate() != 12371.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_compare_debt_payoff() != 15351.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_compute_and_save_ai_insights() != 30311.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_compute_rebalancing() != 48468.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_confirm_receipt_expense() != 23607.toShort()) {
@@ -1314,6 +1458,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_create_workspace() != 34937.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_delete_debt() != 53410.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_delete_holding() != 55165.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_delete_merchant_rule() != 37264.toShort()) {
@@ -1355,10 +1505,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_export_personal_sync_v3_fplus() != 21606.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_export_personal_sync_v4_fplus() != 51206.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_export_qif() != 18608.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_export_report_csv() != 1897.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_get_cashflow_forecast_90d() != 53425.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_get_monthly_recap() != 53161.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_get_pareto_analysis() != 21875.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_get_personal_analytics() != 65391.toShort()) {
@@ -1379,6 +1541,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_import_personal_sync_v2_fplus() != 38532.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_import_qif() != 62211.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_latest_snapshot() != 15479.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1397,7 +1562,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_category_buckets() != 11879.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_debts() != 18234.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_envelope_configs() != 18159.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_evidence() != 55967.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_fx_rates() != 13393.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_holdings() != 9440.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_list_journals() != 19246.toShort()) {
@@ -1467,6 +1644,18 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_budget() != 56106.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_debt() != 24602.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_envelope_config() != 46264.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_fx_rate() != 6885.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_holding() != 60805.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_finance_ffi_checksum_method_financeengine_upsert_merchant_rule() != 48716.toShort()) {
@@ -1882,7 +2071,11 @@ public interface FinanceEngineInterface {
     
     fun `checkReceiptDuplicate`(`orderId`: kotlin.String, `phashHex`: kotlin.String, `merchant`: kotlin.String, `grandTotalMinor`: kotlin.Long, `occurredDate`: kotlin.String, `occurredTime`: kotlin.String?): FfiDuplicateMatch?
     
+    fun `compareDebtPayoff`(`extraMonthlyMinor`: kotlin.Long): FfiDebtStrategyComparison
+    
     fun `computeAndSaveAiInsights`(`anchorDate`: kotlin.String): List<FfiAiInsightCard>
+    
+    fun `computeRebalancing`(`nextContributionMinor`: kotlin.Long): FfiRebalanceReport
     
     fun `confirmReceiptExpense`(`queueId`: kotlin.String?, `evidenceId`: kotlin.String?, `phashHex`: kotlin.String, `draft`: FfiExtractedReceipt, `paymentWalletCode`: kotlin.String, `splitMixedBasket`: kotlin.Boolean, `learnRule`: kotlin.Boolean, `userNote`: kotlin.String): FfiReceiptRecord
     
@@ -1891,6 +2084,10 @@ public interface FinanceEngineInterface {
     fun `createRecurringReminder`(`title`: kotlin.String, `kind`: FfiQuickEntryKind, `amountMinor`: kotlin.Long, `walletCode`: kotlin.String, `categoryCode`: kotlin.String, `nextDueDate`: kotlin.String, `cadenceDays`: kotlin.Long): FfiRecurringReminder
     
     fun `createWorkspace`(`name`: kotlin.String, `mode`: FfiWorkspaceMode, `currency`: kotlin.String, `timezone`: kotlin.String, `entityId`: kotlin.String?): FfiWorkspace
+    
+    fun `deleteDebt`(`id`: kotlin.String)
+    
+    fun `deleteHolding`(`id`: kotlin.String)
     
     fun `deleteMerchantRule`(`ruleId`: kotlin.String): kotlin.Boolean
     
@@ -1918,9 +2115,17 @@ public interface FinanceEngineInterface {
     
     fun `exportPersonalSyncV3Fplus`(`passphrase`: kotlin.String, `anchorDate`: kotlin.String): kotlin.ByteArray
     
+    fun `exportPersonalSyncV4Fplus`(`passphrase`: kotlin.String, `anchorDate`: kotlin.String): kotlin.ByteArray
+    
+    fun `exportQif`(): kotlin.String
+    
     fun `exportReportCsv`(`kind`: FfiPeriodKind, `startDate`: kotlin.String, `endDate`: kotlin.String): kotlin.String
     
+    fun `getCashflowForecast90d`(`startDate`: kotlin.String, `minBufferMinor`: kotlin.Long): FfiCashflowForecast90d
+    
     fun `getMonthlyRecap`(`anchorDate`: kotlin.String, `trendMonths`: kotlin.UInt): FfiMonthlyRecap
+    
+    fun `getParetoAnalysis`(`startDate`: kotlin.String, `endDate`: kotlin.String): FfiParetoAnalysis
     
     fun `getPersonalAnalytics`(`anchorDate`: kotlin.String): FfiPersonalAnalytics
     
@@ -1934,6 +2139,8 @@ public interface FinanceEngineInterface {
     
     fun `importPersonalSyncV2Fplus`(`passphrase`: kotlin.String, `packageBytes`: kotlin.ByteArray): FfiPersonalSyncSummary
     
+    fun `importQif`(`qifContent`: kotlin.String): kotlin.UInt
+    
     fun `latestSnapshot`(): FfiReportingSnapshot?
     
     fun `listAccounts`(): List<FfiAccount>
@@ -1946,7 +2153,15 @@ public interface FinanceEngineInterface {
     
     fun `listCategoryBuckets`(): List<FfiCategoryBucketMap>
     
+    fun `listDebts`(): List<FfiDebtAccount>
+    
+    fun `listEnvelopeConfigs`(): List<FfiEnvelopeConfig>
+    
     fun `listEvidence`(): List<FfiEvidenceRecord>
+    
+    fun `listFxRates`(): List<FfiFxRateSnapshot>
+    
+    fun `listHoldings`(): List<FfiInvestmentHolding>
     
     fun `listJournals`(`searchQuery`: kotlin.String?): List<FfiJournalEntry>
     
@@ -1993,6 +2208,14 @@ public interface FinanceEngineInterface {
     fun `storeEvidence`(`mime`: kotlin.String, `rawBytes`: kotlin.ByteArray, `ocrRawText`: kotlin.String): FfiEvidenceRecord
     
     fun `upsertBudget`(`categoryCode`: kotlin.String, `monthYm`: kotlin.String, `limitMinor`: kotlin.Long)
+    
+    fun `upsertDebt`(`id`: kotlin.String?, `name`: kotlin.String, `isReceivable`: kotlin.Boolean, `principalMinor`: kotlin.Long, `annualRateBps`: kotlin.Long, `minPaymentMinor`: kotlin.Long, `dueDay`: kotlin.UInt): FfiDebtAccount
+    
+    fun `upsertEnvelopeConfig`(`categoryCode`: kotlin.String, `rolloverPolicy`: FfiRolloverPolicy, `reserveLocked`: kotlin.Boolean, `fixedReserveMinor`: kotlin.Long): FfiEnvelopeConfig
+    
+    fun `upsertFxRate`(`currencyCode`: kotlin.String, `rateToIdrMicro`: kotlin.Long, `asOfDate`: kotlin.String): FfiFxRateSnapshot
+    
+    fun `upsertHolding`(`id`: kotlin.String?, `assetClass`: kotlin.String, `label`: kotlin.String, `valueMinor`: kotlin.Long, `targetWeightBps`: kotlin.Long, `goldWeightMg`: kotlin.Long): FfiInvestmentHolding
     
     fun `upsertMerchantRule`(`merchantPattern`: kotlin.String, `itemKeyword`: kotlin.String, `targetCategoryCode`: kotlin.String, `targetBucket`: FfiBucketType): FfiMerchantCorrectionRule
     
@@ -2096,12 +2319,38 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     
 
     
+    @Throws(FfiException::class)override fun `compareDebtPayoff`(`extraMonthlyMinor`: kotlin.Long): FfiDebtStrategyComparison {
+            return FfiConverterTypeFfiDebtStrategyComparison.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_compare_debt_payoff(
+        it, FfiConverterLong.lower(`extraMonthlyMinor`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `computeAndSaveAiInsights`(`anchorDate`: kotlin.String): List<FfiAiInsightCard> {
             return FfiConverterSequenceTypeFfiAiInsightCard.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_compute_and_save_ai_insights(
         it, FfiConverterString.lower(`anchorDate`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `computeRebalancing`(`nextContributionMinor`: kotlin.Long): FfiRebalanceReport {
+            return FfiConverterTypeFfiRebalanceReport.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_compute_rebalancing(
+        it, FfiConverterLong.lower(`nextContributionMinor`),_status)
 }
     }
     )
@@ -2158,6 +2407,30 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     }
     )
     }
+    
+
+    
+    @Throws(FfiException::class)override fun `deleteDebt`(`id`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_delete_debt(
+        it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(FfiException::class)override fun `deleteHolding`(`id`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_delete_holding(
+        it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    
     
 
     
@@ -2329,6 +2602,32 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     
 
     
+    @Throws(FfiException::class)override fun `exportPersonalSyncV4Fplus`(`passphrase`: kotlin.String, `anchorDate`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_export_personal_sync_v4_fplus(
+        it, FfiConverterString.lower(`passphrase`),FfiConverterString.lower(`anchorDate`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `exportQif`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_export_qif(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `exportReportCsv`(`kind`: FfiPeriodKind, `startDate`: kotlin.String, `endDate`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -2342,12 +2641,38 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     
 
     
+    @Throws(FfiException::class)override fun `getCashflowForecast90d`(`startDate`: kotlin.String, `minBufferMinor`: kotlin.Long): FfiCashflowForecast90d {
+            return FfiConverterTypeFfiCashflowForecast90d.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_get_cashflow_forecast_90d(
+        it, FfiConverterString.lower(`startDate`),FfiConverterLong.lower(`minBufferMinor`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getMonthlyRecap`(`anchorDate`: kotlin.String, `trendMonths`: kotlin.UInt): FfiMonthlyRecap {
             return FfiConverterTypeFfiMonthlyRecap.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_get_monthly_recap(
         it, FfiConverterString.lower(`anchorDate`),FfiConverterUInt.lower(`trendMonths`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getParetoAnalysis`(`startDate`: kotlin.String, `endDate`: kotlin.String): FfiParetoAnalysis {
+            return FfiConverterTypeFfiParetoAnalysis.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_get_pareto_analysis(
+        it, FfiConverterString.lower(`startDate`),FfiConverterString.lower(`endDate`),_status)
 }
     }
     )
@@ -2433,6 +2758,19 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     
 
     
+    @Throws(FfiException::class)override fun `importQif`(`qifContent`: kotlin.String): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_import_qif(
+        it, FfiConverterString.lower(`qifContent`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `latestSnapshot`(): FfiReportingSnapshot? {
             return FfiConverterOptionalTypeFfiReportingSnapshot.lift(
     callWithPointer {
@@ -2511,11 +2849,63 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
     
 
     
+    @Throws(FfiException::class)override fun `listDebts`(): List<FfiDebtAccount> {
+            return FfiConverterSequenceTypeFfiDebtAccount.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_list_debts(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `listEnvelopeConfigs`(): List<FfiEnvelopeConfig> {
+            return FfiConverterSequenceTypeFfiEnvelopeConfig.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_list_envelope_configs(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `listEvidence`(): List<FfiEvidenceRecord> {
             return FfiConverterSequenceTypeFfiEvidenceRecord.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_list_evidence(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `listFxRates`(): List<FfiFxRateSnapshot> {
+            return FfiConverterSequenceTypeFfiFxRateSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_list_fx_rates(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `listHoldings`(): List<FfiInvestmentHolding> {
+            return FfiConverterSequenceTypeFfiInvestmentHolding.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_list_holdings(
         it, _status)
 }
     }
@@ -2817,6 +3207,58 @@ open class FinanceEngine: Disposable, AutoCloseable, FinanceEngineInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiException::class)override fun `upsertDebt`(`id`: kotlin.String?, `name`: kotlin.String, `isReceivable`: kotlin.Boolean, `principalMinor`: kotlin.Long, `annualRateBps`: kotlin.Long, `minPaymentMinor`: kotlin.Long, `dueDay`: kotlin.UInt): FfiDebtAccount {
+            return FfiConverterTypeFfiDebtAccount.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_upsert_debt(
+        it, FfiConverterOptionalString.lower(`id`),FfiConverterString.lower(`name`),FfiConverterBoolean.lower(`isReceivable`),FfiConverterLong.lower(`principalMinor`),FfiConverterLong.lower(`annualRateBps`),FfiConverterLong.lower(`minPaymentMinor`),FfiConverterUInt.lower(`dueDay`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `upsertEnvelopeConfig`(`categoryCode`: kotlin.String, `rolloverPolicy`: FfiRolloverPolicy, `reserveLocked`: kotlin.Boolean, `fixedReserveMinor`: kotlin.Long): FfiEnvelopeConfig {
+            return FfiConverterTypeFfiEnvelopeConfig.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_upsert_envelope_config(
+        it, FfiConverterString.lower(`categoryCode`),FfiConverterTypeFfiRolloverPolicy.lower(`rolloverPolicy`),FfiConverterBoolean.lower(`reserveLocked`),FfiConverterLong.lower(`fixedReserveMinor`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `upsertFxRate`(`currencyCode`: kotlin.String, `rateToIdrMicro`: kotlin.Long, `asOfDate`: kotlin.String): FfiFxRateSnapshot {
+            return FfiConverterTypeFfiFxRateSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_upsert_fx_rate(
+        it, FfiConverterString.lower(`currencyCode`),FfiConverterLong.lower(`rateToIdrMicro`),FfiConverterString.lower(`asOfDate`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `upsertHolding`(`id`: kotlin.String?, `assetClass`: kotlin.String, `label`: kotlin.String, `valueMinor`: kotlin.Long, `targetWeightBps`: kotlin.Long, `goldWeightMg`: kotlin.Long): FfiInvestmentHolding {
+            return FfiConverterTypeFfiInvestmentHolding.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_method_financeengine_upsert_holding(
+        it, FfiConverterOptionalString.lower(`id`),FfiConverterString.lower(`assetClass`),FfiConverterString.lower(`label`),FfiConverterLong.lower(`valueMinor`),FfiConverterLong.lower(`targetWeightBps`),FfiConverterLong.lower(`goldWeightMg`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -3367,6 +3809,98 @@ public object FfiConverterTypeFfiBusinessCapture: FfiConverterRustBuffer<FfiBusi
 
 
 
+data class FfiCashflowForecast90d (
+    var `startBalanceMinor`: kotlin.Long, 
+    var `minBufferMinor`: kotlin.Long, 
+    var `endingBalanceMinor`: kotlin.Long, 
+    var `lowestBalanceMinor`: kotlin.Long, 
+    var `firstCrunchDate`: kotlin.String?, 
+    var `crunchDaysCount`: kotlin.UInt, 
+    var `days`: List<FfiCashflowForecastDay>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCashflowForecast90d: FfiConverterRustBuffer<FfiCashflowForecast90d> {
+    override fun read(buf: ByteBuffer): FfiCashflowForecast90d {
+        return FfiCashflowForecast90d(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeFfiCashflowForecastDay.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiCashflowForecast90d) = (
+            FfiConverterLong.allocationSize(value.`startBalanceMinor`) +
+            FfiConverterLong.allocationSize(value.`minBufferMinor`) +
+            FfiConverterLong.allocationSize(value.`endingBalanceMinor`) +
+            FfiConverterLong.allocationSize(value.`lowestBalanceMinor`) +
+            FfiConverterOptionalString.allocationSize(value.`firstCrunchDate`) +
+            FfiConverterUInt.allocationSize(value.`crunchDaysCount`) +
+            FfiConverterSequenceTypeFfiCashflowForecastDay.allocationSize(value.`days`)
+    )
+
+    override fun write(value: FfiCashflowForecast90d, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`startBalanceMinor`, buf)
+            FfiConverterLong.write(value.`minBufferMinor`, buf)
+            FfiConverterLong.write(value.`endingBalanceMinor`, buf)
+            FfiConverterLong.write(value.`lowestBalanceMinor`, buf)
+            FfiConverterOptionalString.write(value.`firstCrunchDate`, buf)
+            FfiConverterUInt.write(value.`crunchDaysCount`, buf)
+            FfiConverterSequenceTypeFfiCashflowForecastDay.write(value.`days`, buf)
+    }
+}
+
+
+
+data class FfiCashflowForecastDay (
+    var `dayIndex`: kotlin.UInt, 
+    var `date`: kotlin.String, 
+    var `balanceMinor`: kotlin.Long, 
+    var `isCrunch`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCashflowForecastDay: FfiConverterRustBuffer<FfiCashflowForecastDay> {
+    override fun read(buf: ByteBuffer): FfiCashflowForecastDay {
+        return FfiCashflowForecastDay(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiCashflowForecastDay) = (
+            FfiConverterUInt.allocationSize(value.`dayIndex`) +
+            FfiConverterString.allocationSize(value.`date`) +
+            FfiConverterLong.allocationSize(value.`balanceMinor`) +
+            FfiConverterBoolean.allocationSize(value.`isCrunch`)
+    )
+
+    override fun write(value: FfiCashflowForecastDay, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`dayIndex`, buf)
+            FfiConverterString.write(value.`date`, buf)
+            FfiConverterLong.write(value.`balanceMinor`, buf)
+            FfiConverterBoolean.write(value.`isCrunch`, buf)
+    }
+}
+
+
+
 data class FfiCategoryBreakdown (
     var `accountCode`: kotlin.String, 
     var `accountName`: kotlin.String, 
@@ -3507,6 +4041,146 @@ public object FfiConverterTypeFfiDailySpendPoint: FfiConverterRustBuffer<FfiDail
 
 
 
+data class FfiDebtAccount (
+    var `id`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `isReceivable`: kotlin.Boolean, 
+    var `principalMinor`: kotlin.Long, 
+    var `annualRateBps`: kotlin.Long, 
+    var `minPaymentMinor`: kotlin.Long, 
+    var `dueDay`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDebtAccount: FfiConverterRustBuffer<FfiDebtAccount> {
+    override fun read(buf: ByteBuffer): FfiDebtAccount {
+        return FfiDebtAccount(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDebtAccount) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterBoolean.allocationSize(value.`isReceivable`) +
+            FfiConverterLong.allocationSize(value.`principalMinor`) +
+            FfiConverterLong.allocationSize(value.`annualRateBps`) +
+            FfiConverterLong.allocationSize(value.`minPaymentMinor`) +
+            FfiConverterUInt.allocationSize(value.`dueDay`)
+    )
+
+    override fun write(value: FfiDebtAccount, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterBoolean.write(value.`isReceivable`, buf)
+            FfiConverterLong.write(value.`principalMinor`, buf)
+            FfiConverterLong.write(value.`annualRateBps`, buf)
+            FfiConverterLong.write(value.`minPaymentMinor`, buf)
+            FfiConverterUInt.write(value.`dueDay`, buf)
+    }
+}
+
+
+
+data class FfiDebtPayoffSummary (
+    var `strategy`: FfiDebtPayoffStrategy, 
+    var `monthsToPayoff`: kotlin.UInt, 
+    var `totalInterestMinor`: kotlin.Long, 
+    var `totalPaidMinor`: kotlin.Long, 
+    var `payoffOrder`: List<kotlin.String>, 
+    var `completed`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDebtPayoffSummary: FfiConverterRustBuffer<FfiDebtPayoffSummary> {
+    override fun read(buf: ByteBuffer): FfiDebtPayoffSummary {
+        return FfiDebtPayoffSummary(
+            FfiConverterTypeFfiDebtPayoffStrategy.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDebtPayoffSummary) = (
+            FfiConverterTypeFfiDebtPayoffStrategy.allocationSize(value.`strategy`) +
+            FfiConverterUInt.allocationSize(value.`monthsToPayoff`) +
+            FfiConverterLong.allocationSize(value.`totalInterestMinor`) +
+            FfiConverterLong.allocationSize(value.`totalPaidMinor`) +
+            FfiConverterSequenceString.allocationSize(value.`payoffOrder`) +
+            FfiConverterBoolean.allocationSize(value.`completed`)
+    )
+
+    override fun write(value: FfiDebtPayoffSummary, buf: ByteBuffer) {
+            FfiConverterTypeFfiDebtPayoffStrategy.write(value.`strategy`, buf)
+            FfiConverterUInt.write(value.`monthsToPayoff`, buf)
+            FfiConverterLong.write(value.`totalInterestMinor`, buf)
+            FfiConverterLong.write(value.`totalPaidMinor`, buf)
+            FfiConverterSequenceString.write(value.`payoffOrder`, buf)
+            FfiConverterBoolean.write(value.`completed`, buf)
+    }
+}
+
+
+
+data class FfiDebtStrategyComparison (
+    var `avalanche`: FfiDebtPayoffSummary, 
+    var `snowball`: FfiDebtPayoffSummary, 
+    var `interestSavedAvalancheMinor`: kotlin.Long, 
+    var `monthsDiff`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDebtStrategyComparison: FfiConverterRustBuffer<FfiDebtStrategyComparison> {
+    override fun read(buf: ByteBuffer): FfiDebtStrategyComparison {
+        return FfiDebtStrategyComparison(
+            FfiConverterTypeFfiDebtPayoffSummary.read(buf),
+            FfiConverterTypeFfiDebtPayoffSummary.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDebtStrategyComparison) = (
+            FfiConverterTypeFfiDebtPayoffSummary.allocationSize(value.`avalanche`) +
+            FfiConverterTypeFfiDebtPayoffSummary.allocationSize(value.`snowball`) +
+            FfiConverterLong.allocationSize(value.`interestSavedAvalancheMinor`) +
+            FfiConverterLong.allocationSize(value.`monthsDiff`)
+    )
+
+    override fun write(value: FfiDebtStrategyComparison, buf: ByteBuffer) {
+            FfiConverterTypeFfiDebtPayoffSummary.write(value.`avalanche`, buf)
+            FfiConverterTypeFfiDebtPayoffSummary.write(value.`snowball`, buf)
+            FfiConverterLong.write(value.`interestSavedAvalancheMinor`, buf)
+            FfiConverterLong.write(value.`monthsDiff`, buf)
+    }
+}
+
+
+
 data class FfiDuplicateMatch (
     var `receiptId`: kotlin.String, 
     var `matchReason`: kotlin.String, 
@@ -3614,6 +4288,50 @@ public object FfiConverterTypeFfiEmergencyFundStatus: FfiConverterRustBuffer<Ffi
             FfiConverterOptionalLong.write(value.`estimatedMonthsToFull`, buf)
             FfiConverterBoolean.write(value.`isFunded`, buf)
             FfiConverterBoolean.write(value.`recommendCascadeToInvestment`, buf)
+    }
+}
+
+
+
+data class FfiEnvelopeConfig (
+    var `categoryCode`: kotlin.String, 
+    var `rolloverPolicy`: FfiRolloverPolicy, 
+    var `reserveLocked`: kotlin.Boolean, 
+    var `fixedReserveMinor`: kotlin.Long, 
+    var `syncState`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiEnvelopeConfig: FfiConverterRustBuffer<FfiEnvelopeConfig> {
+    override fun read(buf: ByteBuffer): FfiEnvelopeConfig {
+        return FfiEnvelopeConfig(
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiRolloverPolicy.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiEnvelopeConfig) = (
+            FfiConverterString.allocationSize(value.`categoryCode`) +
+            FfiConverterTypeFfiRolloverPolicy.allocationSize(value.`rolloverPolicy`) +
+            FfiConverterBoolean.allocationSize(value.`reserveLocked`) +
+            FfiConverterLong.allocationSize(value.`fixedReserveMinor`) +
+            FfiConverterString.allocationSize(value.`syncState`)
+    )
+
+    override fun write(value: FfiEnvelopeConfig, buf: ByteBuffer) {
+            FfiConverterString.write(value.`categoryCode`, buf)
+            FfiConverterTypeFfiRolloverPolicy.write(value.`rolloverPolicy`, buf)
+            FfiConverterBoolean.write(value.`reserveLocked`, buf)
+            FfiConverterLong.write(value.`fixedReserveMinor`, buf)
+            FfiConverterString.write(value.`syncState`, buf)
     }
 }
 
@@ -3983,6 +4701,86 @@ public object FfiConverterTypeFfiFinancialReport: FfiConverterRustBuffer<FfiFina
 
 
 
+data class FfiFutureValueProjection (
+    var `years`: kotlin.UInt, 
+    var `realAnnualReturnBps`: kotlin.Long, 
+    var `totalContributedMinor`: kotlin.Long, 
+    var `futureValueMinor`: kotlin.Long, 
+    var `investmentGrowthMinor`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFutureValueProjection: FfiConverterRustBuffer<FfiFutureValueProjection> {
+    override fun read(buf: ByteBuffer): FfiFutureValueProjection {
+        return FfiFutureValueProjection(
+            FfiConverterUInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFutureValueProjection) = (
+            FfiConverterUInt.allocationSize(value.`years`) +
+            FfiConverterLong.allocationSize(value.`realAnnualReturnBps`) +
+            FfiConverterLong.allocationSize(value.`totalContributedMinor`) +
+            FfiConverterLong.allocationSize(value.`futureValueMinor`) +
+            FfiConverterLong.allocationSize(value.`investmentGrowthMinor`)
+    )
+
+    override fun write(value: FfiFutureValueProjection, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`years`, buf)
+            FfiConverterLong.write(value.`realAnnualReturnBps`, buf)
+            FfiConverterLong.write(value.`totalContributedMinor`, buf)
+            FfiConverterLong.write(value.`futureValueMinor`, buf)
+            FfiConverterLong.write(value.`investmentGrowthMinor`, buf)
+    }
+}
+
+
+
+data class FfiFxRateSnapshot (
+    var `currencyCode`: kotlin.String, 
+    var `rateToIdrMicro`: kotlin.Long, 
+    var `asOfDate`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFxRateSnapshot: FfiConverterRustBuffer<FfiFxRateSnapshot> {
+    override fun read(buf: ByteBuffer): FfiFxRateSnapshot {
+        return FfiFxRateSnapshot(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFxRateSnapshot) = (
+            FfiConverterString.allocationSize(value.`currencyCode`) +
+            FfiConverterLong.allocationSize(value.`rateToIdrMicro`) +
+            FfiConverterString.allocationSize(value.`asOfDate`)
+    )
+
+    override fun write(value: FfiFxRateSnapshot, buf: ByteBuffer) {
+            FfiConverterString.write(value.`currencyCode`, buf)
+            FfiConverterLong.write(value.`rateToIdrMicro`, buf)
+            FfiConverterString.write(value.`asOfDate`, buf)
+    }
+}
+
+
+
 data class FfiImportSummary (
     var `packageId`: kotlin.String, 
     var `kind`: kotlin.String, 
@@ -4030,6 +4828,54 @@ public object FfiConverterTypeFfiImportSummary: FfiConverterRustBuffer<FfiImport
             FfiConverterULong.write(value.`conflicts`, buf)
             FfiConverterBoolean.write(value.`snapshotUpdated`, buf)
             FfiConverterBoolean.write(value.`referenceApplied`, buf)
+    }
+}
+
+
+
+data class FfiInvestmentHolding (
+    var `id`: kotlin.String, 
+    var `assetClass`: kotlin.String, 
+    var `label`: kotlin.String, 
+    var `valueMinor`: kotlin.Long, 
+    var `targetWeightBps`: kotlin.Long, 
+    var `goldWeightMg`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiInvestmentHolding: FfiConverterRustBuffer<FfiInvestmentHolding> {
+    override fun read(buf: ByteBuffer): FfiInvestmentHolding {
+        return FfiInvestmentHolding(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiInvestmentHolding) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`assetClass`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterLong.allocationSize(value.`valueMinor`) +
+            FfiConverterLong.allocationSize(value.`targetWeightBps`) +
+            FfiConverterLong.allocationSize(value.`goldWeightMg`)
+    )
+
+    override fun write(value: FfiInvestmentHolding, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`assetClass`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterLong.write(value.`valueMinor`, buf)
+            FfiConverterLong.write(value.`targetWeightBps`, buf)
+            FfiConverterLong.write(value.`goldWeightMg`, buf)
     }
 }
 
@@ -4267,6 +5113,106 @@ public object FfiConverterTypeFfiMerchantCorrectionRule: FfiConverterRustBuffer<
 
 
 
+data class FfiMonteCarloBand (
+    var `month`: kotlin.UInt, 
+    var `p10Minor`: kotlin.Long, 
+    var `p50Minor`: kotlin.Long, 
+    var `p90Minor`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMonteCarloBand: FfiConverterRustBuffer<FfiMonteCarloBand> {
+    override fun read(buf: ByteBuffer): FfiMonteCarloBand {
+        return FfiMonteCarloBand(
+            FfiConverterUInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMonteCarloBand) = (
+            FfiConverterUInt.allocationSize(value.`month`) +
+            FfiConverterLong.allocationSize(value.`p10Minor`) +
+            FfiConverterLong.allocationSize(value.`p50Minor`) +
+            FfiConverterLong.allocationSize(value.`p90Minor`)
+    )
+
+    override fun write(value: FfiMonteCarloBand, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`month`, buf)
+            FfiConverterLong.write(value.`p10Minor`, buf)
+            FfiConverterLong.write(value.`p50Minor`, buf)
+            FfiConverterLong.write(value.`p90Minor`, buf)
+    }
+}
+
+
+
+data class FfiMonteCarloResult (
+    var `seed`: kotlin.UInt, 
+    var `runs`: kotlin.UInt, 
+    var `months`: kotlin.UInt, 
+    var `goalMinor`: kotlin.Long, 
+    var `p10FinalMinor`: kotlin.Long, 
+    var `p50FinalMinor`: kotlin.Long, 
+    var `p90FinalMinor`: kotlin.Long, 
+    var `goalProbabilityBps`: kotlin.Long, 
+    var `bands`: List<FfiMonteCarloBand>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMonteCarloResult: FfiConverterRustBuffer<FfiMonteCarloResult> {
+    override fun read(buf: ByteBuffer): FfiMonteCarloResult {
+        return FfiMonteCarloResult(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeFfiMonteCarloBand.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMonteCarloResult) = (
+            FfiConverterUInt.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`runs`) +
+            FfiConverterUInt.allocationSize(value.`months`) +
+            FfiConverterLong.allocationSize(value.`goalMinor`) +
+            FfiConverterLong.allocationSize(value.`p10FinalMinor`) +
+            FfiConverterLong.allocationSize(value.`p50FinalMinor`) +
+            FfiConverterLong.allocationSize(value.`p90FinalMinor`) +
+            FfiConverterLong.allocationSize(value.`goalProbabilityBps`) +
+            FfiConverterSequenceTypeFfiMonteCarloBand.allocationSize(value.`bands`)
+    )
+
+    override fun write(value: FfiMonteCarloResult, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`runs`, buf)
+            FfiConverterUInt.write(value.`months`, buf)
+            FfiConverterLong.write(value.`goalMinor`, buf)
+            FfiConverterLong.write(value.`p10FinalMinor`, buf)
+            FfiConverterLong.write(value.`p50FinalMinor`, buf)
+            FfiConverterLong.write(value.`p90FinalMinor`, buf)
+            FfiConverterLong.write(value.`goalProbabilityBps`, buf)
+            FfiConverterSequenceTypeFfiMonteCarloBand.write(value.`bands`, buf)
+    }
+}
+
+
+
 data class FfiMonthlyRecap (
     var `workspaceId`: kotlin.String, 
     var `workspaceName`: kotlin.String, 
@@ -4454,6 +5400,110 @@ public object FfiConverterTypeFfiOcrSuggestion: FfiConverterRustBuffer<FfiOcrSug
             FfiConverterTypeFfiFieldConfidence.write(value.`dateConfidence`, buf)
             FfiConverterOptionalLong.write(value.`totalMinor`, buf)
             FfiConverterTypeFfiFieldConfidence.write(value.`totalConfidence`, buf)
+    }
+}
+
+
+
+data class FfiParetoAnalysis (
+    var `totalMinor`: kotlin.Long, 
+    var `vitalFewCount`: kotlin.UInt, 
+    var `totalCategories`: kotlin.UInt, 
+    var `pcrBps`: kotlin.Long, 
+    var `vitalFewShareBps`: kotlin.Long, 
+    var `entries`: List<FfiParetoEntry>, 
+    var `trim15MonthlySavingMinor`: kotlin.Long, 
+    var `trim20MonthlySavingMinor`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiParetoAnalysis: FfiConverterRustBuffer<FfiParetoAnalysis> {
+    override fun read(buf: ByteBuffer): FfiParetoAnalysis {
+        return FfiParetoAnalysis(
+            FfiConverterLong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeFfiParetoEntry.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiParetoAnalysis) = (
+            FfiConverterLong.allocationSize(value.`totalMinor`) +
+            FfiConverterUInt.allocationSize(value.`vitalFewCount`) +
+            FfiConverterUInt.allocationSize(value.`totalCategories`) +
+            FfiConverterLong.allocationSize(value.`pcrBps`) +
+            FfiConverterLong.allocationSize(value.`vitalFewShareBps`) +
+            FfiConverterSequenceTypeFfiParetoEntry.allocationSize(value.`entries`) +
+            FfiConverterLong.allocationSize(value.`trim15MonthlySavingMinor`) +
+            FfiConverterLong.allocationSize(value.`trim20MonthlySavingMinor`)
+    )
+
+    override fun write(value: FfiParetoAnalysis, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`totalMinor`, buf)
+            FfiConverterUInt.write(value.`vitalFewCount`, buf)
+            FfiConverterUInt.write(value.`totalCategories`, buf)
+            FfiConverterLong.write(value.`pcrBps`, buf)
+            FfiConverterLong.write(value.`vitalFewShareBps`, buf)
+            FfiConverterSequenceTypeFfiParetoEntry.write(value.`entries`, buf)
+            FfiConverterLong.write(value.`trim15MonthlySavingMinor`, buf)
+            FfiConverterLong.write(value.`trim20MonthlySavingMinor`, buf)
+    }
+}
+
+
+
+data class FfiParetoEntry (
+    var `key`: kotlin.String, 
+    var `label`: kotlin.String, 
+    var `amountMinor`: kotlin.Long, 
+    var `shareBps`: kotlin.Long, 
+    var `cumulativeBps`: kotlin.Long, 
+    var `isVitalFew`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiParetoEntry: FfiConverterRustBuffer<FfiParetoEntry> {
+    override fun read(buf: ByteBuffer): FfiParetoEntry {
+        return FfiParetoEntry(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiParetoEntry) = (
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterLong.allocationSize(value.`amountMinor`) +
+            FfiConverterLong.allocationSize(value.`shareBps`) +
+            FfiConverterLong.allocationSize(value.`cumulativeBps`) +
+            FfiConverterBoolean.allocationSize(value.`isVitalFew`)
+    )
+
+    override fun write(value: FfiParetoEntry, buf: ByteBuffer) {
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterLong.write(value.`amountMinor`, buf)
+            FfiConverterLong.write(value.`shareBps`, buf)
+            FfiConverterLong.write(value.`cumulativeBps`, buf)
+            FfiConverterBoolean.write(value.`isVitalFew`, buf)
     }
 }
 
@@ -4814,6 +5864,94 @@ public object FfiConverterTypeFfiQuickEntryRequest: FfiConverterRustBuffer<FfiQu
             FfiConverterLong.write(value.`totalMinor`, buf)
             FfiConverterOptionalString.write(value.`evidenceId`, buf)
             FfiConverterString.write(value.`sourceEventId`, buf)
+    }
+}
+
+
+
+data class FfiRebalanceDriftItem (
+    var `assetClass`: kotlin.String, 
+    var `valueMinor`: kotlin.Long, 
+    var `actualWeightBps`: kotlin.Long, 
+    var `targetWeightBps`: kotlin.Long, 
+    var `driftBps`: kotlin.Long, 
+    var `needsRebalance`: kotlin.Boolean, 
+    var `suggestedContributionMinor`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRebalanceDriftItem: FfiConverterRustBuffer<FfiRebalanceDriftItem> {
+    override fun read(buf: ByteBuffer): FfiRebalanceDriftItem {
+        return FfiRebalanceDriftItem(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRebalanceDriftItem) = (
+            FfiConverterString.allocationSize(value.`assetClass`) +
+            FfiConverterLong.allocationSize(value.`valueMinor`) +
+            FfiConverterLong.allocationSize(value.`actualWeightBps`) +
+            FfiConverterLong.allocationSize(value.`targetWeightBps`) +
+            FfiConverterLong.allocationSize(value.`driftBps`) +
+            FfiConverterBoolean.allocationSize(value.`needsRebalance`) +
+            FfiConverterLong.allocationSize(value.`suggestedContributionMinor`)
+    )
+
+    override fun write(value: FfiRebalanceDriftItem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`assetClass`, buf)
+            FfiConverterLong.write(value.`valueMinor`, buf)
+            FfiConverterLong.write(value.`actualWeightBps`, buf)
+            FfiConverterLong.write(value.`targetWeightBps`, buf)
+            FfiConverterLong.write(value.`driftBps`, buf)
+            FfiConverterBoolean.write(value.`needsRebalance`, buf)
+            FfiConverterLong.write(value.`suggestedContributionMinor`, buf)
+    }
+}
+
+
+
+data class FfiRebalanceReport (
+    var `totalValueMinor`: kotlin.Long, 
+    var `anyFlagged`: kotlin.Boolean, 
+    var `items`: List<FfiRebalanceDriftItem>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRebalanceReport: FfiConverterRustBuffer<FfiRebalanceReport> {
+    override fun read(buf: ByteBuffer): FfiRebalanceReport {
+        return FfiRebalanceReport(
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiRebalanceDriftItem.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRebalanceReport) = (
+            FfiConverterLong.allocationSize(value.`totalValueMinor`) +
+            FfiConverterBoolean.allocationSize(value.`anyFlagged`) +
+            FfiConverterSequenceTypeFfiRebalanceDriftItem.allocationSize(value.`items`)
+    )
+
+    override fun write(value: FfiRebalanceReport, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`totalValueMinor`, buf)
+            FfiConverterBoolean.write(value.`anyFlagged`, buf)
+            FfiConverterSequenceTypeFfiRebalanceDriftItem.write(value.`items`, buf)
     }
 }
 
@@ -5675,6 +6813,54 @@ public object FfiConverterTypeFfiStockOpnameItem: FfiConverterRustBuffer<FfiStoc
 
 
 
+data class FfiVoiceExpenseDraft (
+    var `amountMinor`: kotlin.Long, 
+    var `isIncome`: kotlin.Boolean, 
+    var `walletCode`: kotlin.String, 
+    var `categoryCode`: kotlin.String, 
+    var `bucketType`: FfiBucketType, 
+    var `note`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiVoiceExpenseDraft: FfiConverterRustBuffer<FfiVoiceExpenseDraft> {
+    override fun read(buf: ByteBuffer): FfiVoiceExpenseDraft {
+        return FfiVoiceExpenseDraft(
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiBucketType.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiVoiceExpenseDraft) = (
+            FfiConverterLong.allocationSize(value.`amountMinor`) +
+            FfiConverterBoolean.allocationSize(value.`isIncome`) +
+            FfiConverterString.allocationSize(value.`walletCode`) +
+            FfiConverterString.allocationSize(value.`categoryCode`) +
+            FfiConverterTypeFfiBucketType.allocationSize(value.`bucketType`) +
+            FfiConverterString.allocationSize(value.`note`)
+    )
+
+    override fun write(value: FfiVoiceExpenseDraft, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`amountMinor`, buf)
+            FfiConverterBoolean.write(value.`isIncome`, buf)
+            FfiConverterString.write(value.`walletCode`, buf)
+            FfiConverterString.write(value.`categoryCode`, buf)
+            FfiConverterTypeFfiBucketType.write(value.`bucketType`, buf)
+            FfiConverterString.write(value.`note`, buf)
+    }
+}
+
+
+
 data class FfiWorkspace (
     var `id`: kotlin.String, 
     var `name`: kotlin.String, 
@@ -6013,6 +7199,36 @@ public object FfiConverterTypeFfiCaptureState: FfiConverterRustBuffer<FfiCapture
     override fun allocationSize(value: FfiCaptureState) = 4UL
 
     override fun write(value: FfiCaptureState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiDebtPayoffStrategy {
+    
+    AVALANCHE,
+    SNOWBALL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDebtPayoffStrategy: FfiConverterRustBuffer<FfiDebtPayoffStrategy> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiDebtPayoffStrategy.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiDebtPayoffStrategy) = 4UL
+
+    override fun write(value: FfiDebtPayoffStrategy, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -6488,6 +7704,38 @@ public object FfiConverterTypeFfiReceiptTxType: FfiConverterRustBuffer<FfiReceip
 
 
 
+enum class FfiRolloverPolicy {
+    
+    RESET,
+    CARRY_POSITIVE,
+    CARRY_SIGNED,
+    SWEEP_TO_WEALTH;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRolloverPolicy: FfiConverterRustBuffer<FfiRolloverPolicy> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiRolloverPolicy.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiRolloverPolicy) = 4UL
+
+    override fun write(value: FfiRolloverPolicy, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiSalaryPreset {
     
     PARETO80_20,
@@ -6809,6 +8057,34 @@ public object FfiConverterOptionalTypeFfiSalaryPlan: FfiConverterRustBuffer<FfiS
 /**
  * @suppress
  */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiAccount: FfiConverterRustBuffer<List<FfiAccount>> {
     override fun read(buf: ByteBuffer): List<FfiAccount> {
         val len = buf.getInt()
@@ -7061,6 +8337,34 @@ public object FfiConverterSequenceTypeFfiBusinessCapture: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiCashflowForecastDay: FfiConverterRustBuffer<List<FfiCashflowForecastDay>> {
+    override fun read(buf: ByteBuffer): List<FfiCashflowForecastDay> {
+        val len = buf.getInt()
+        return List<FfiCashflowForecastDay>(len) {
+            FfiConverterTypeFfiCashflowForecastDay.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiCashflowForecastDay>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiCashflowForecastDay.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiCashflowForecastDay>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiCashflowForecastDay.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiCategoryBreakdown: FfiConverterRustBuffer<List<FfiCategoryBreakdown>> {
     override fun read(buf: ByteBuffer): List<FfiCategoryBreakdown> {
         val len = buf.getInt()
@@ -7145,6 +8449,62 @@ public object FfiConverterSequenceTypeFfiDailySpendPoint: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiDebtAccount: FfiConverterRustBuffer<List<FfiDebtAccount>> {
+    override fun read(buf: ByteBuffer): List<FfiDebtAccount> {
+        val len = buf.getInt()
+        return List<FfiDebtAccount>(len) {
+            FfiConverterTypeFfiDebtAccount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiDebtAccount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiDebtAccount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiDebtAccount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiDebtAccount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiEnvelopeConfig: FfiConverterRustBuffer<List<FfiEnvelopeConfig>> {
+    override fun read(buf: ByteBuffer): List<FfiEnvelopeConfig> {
+        val len = buf.getInt()
+        return List<FfiEnvelopeConfig>(len) {
+            FfiConverterTypeFfiEnvelopeConfig.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiEnvelopeConfig>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiEnvelopeConfig.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiEnvelopeConfig>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiEnvelopeConfig.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiEvidenceRecord: FfiConverterRustBuffer<List<FfiEvidenceRecord>> {
     override fun read(buf: ByteBuffer): List<FfiEvidenceRecord> {
         val len = buf.getInt()
@@ -7163,6 +8523,62 @@ public object FfiConverterSequenceTypeFfiEvidenceRecord: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiEvidenceRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFxRateSnapshot: FfiConverterRustBuffer<List<FfiFxRateSnapshot>> {
+    override fun read(buf: ByteBuffer): List<FfiFxRateSnapshot> {
+        val len = buf.getInt()
+        return List<FfiFxRateSnapshot>(len) {
+            FfiConverterTypeFfiFxRateSnapshot.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFxRateSnapshot>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFxRateSnapshot.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFxRateSnapshot>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFxRateSnapshot.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiInvestmentHolding: FfiConverterRustBuffer<List<FfiInvestmentHolding>> {
+    override fun read(buf: ByteBuffer): List<FfiInvestmentHolding> {
+        val len = buf.getInt()
+        return List<FfiInvestmentHolding>(len) {
+            FfiConverterTypeFfiInvestmentHolding.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiInvestmentHolding>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiInvestmentHolding.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiInvestmentHolding>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiInvestmentHolding.write(it, buf)
         }
     }
 }
@@ -7229,6 +8645,34 @@ public object FfiConverterSequenceTypeFfiMerchantCorrectionRule: FfiConverterRus
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiMonteCarloBand: FfiConverterRustBuffer<List<FfiMonteCarloBand>> {
+    override fun read(buf: ByteBuffer): List<FfiMonteCarloBand> {
+        val len = buf.getInt()
+        return List<FfiMonteCarloBand>(len) {
+            FfiConverterTypeFfiMonteCarloBand.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiMonteCarloBand>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiMonteCarloBand.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiMonteCarloBand>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiMonteCarloBand.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiMonthlyTrendPoint: FfiConverterRustBuffer<List<FfiMonthlyTrendPoint>> {
     override fun read(buf: ByteBuffer): List<FfiMonthlyTrendPoint> {
         val len = buf.getInt()
@@ -7247,6 +8691,34 @@ public object FfiConverterSequenceTypeFfiMonthlyTrendPoint: FfiConverterRustBuff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiMonthlyTrendPoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiParetoEntry: FfiConverterRustBuffer<List<FfiParetoEntry>> {
+    override fun read(buf: ByteBuffer): List<FfiParetoEntry> {
+        val len = buf.getInt()
+        return List<FfiParetoEntry>(len) {
+            FfiConverterTypeFfiParetoEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiParetoEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiParetoEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiParetoEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiParetoEntry.write(it, buf)
         }
     }
 }
@@ -7303,6 +8775,34 @@ public object FfiConverterSequenceTypeFfiPostingLine: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiPostingLine.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiRebalanceDriftItem: FfiConverterRustBuffer<List<FfiRebalanceDriftItem>> {
+    override fun read(buf: ByteBuffer): List<FfiRebalanceDriftItem> {
+        val len = buf.getInt()
+        return List<FfiRebalanceDriftItem>(len) {
+            FfiConverterTypeFfiRebalanceDriftItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiRebalanceDriftItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiRebalanceDriftItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiRebalanceDriftItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiRebalanceDriftItem.write(it, buf)
         }
     }
 }
@@ -7612,11 +9112,48 @@ public object FfiConverterSequenceTypeFfiStockOpnameItem: FfiConverterRustBuffer
     )
     }
     
+
+    @Throws(FfiException::class) fun `parseVoiceExpense`(`transcript`: kotlin.String): FfiVoiceExpenseDraft {
+            return FfiConverterTypeFfiVoiceExpenseDraft.lift(
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_func_parse_voice_expense(
+        FfiConverterString.lower(`transcript`),_status)
+}
+    )
+    }
+    
+ fun `previewFutureValue`(`initialMinor`: kotlin.Long, `monthlyContribMinor`: kotlin.Long, `annualReturnBps`: kotlin.Long, `inflationBps`: kotlin.Long, `years`: kotlin.UInt): FfiFutureValueProjection {
+            return FfiConverterTypeFfiFutureValueProjection.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_func_preview_future_value(
+        FfiConverterLong.lower(`initialMinor`),FfiConverterLong.lower(`monthlyContribMinor`),FfiConverterLong.lower(`annualReturnBps`),FfiConverterLong.lower(`inflationBps`),FfiConverterUInt.lower(`years`),_status)
+}
+    )
+    }
+    
  fun `previewIndonesianReceipt`(`rawOcrText`: kotlin.String, `source`: FfiReceiptSource, `fallbackDate`: kotlin.String): FfiExtractedReceipt {
             return FfiConverterTypeFfiExtractedReceipt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_finance_ffi_fn_func_preview_indonesian_receipt(
         FfiConverterString.lower(`rawOcrText`),FfiConverterTypeFfiReceiptSource.lower(`source`),FfiConverterString.lower(`fallbackDate`),_status)
+}
+    )
+    }
+    
+ fun `previewMonteCarlo`(`seed`: kotlin.UInt, `initialMinor`: kotlin.Long, `monthlyIncomeMinor`: kotlin.Long, `monthlyExpenseMeanMinor`: kotlin.Long, `monthlyExpenseStdMinor`: kotlin.Long, `annualReturnBps`: kotlin.Long, `annualReturnVolBps`: kotlin.Long, `months`: kotlin.UInt, `goalMinor`: kotlin.Long, `runs`: kotlin.UInt): FfiMonteCarloResult {
+            return FfiConverterTypeFfiMonteCarloResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_func_preview_monte_carlo(
+        FfiConverterUInt.lower(`seed`),FfiConverterLong.lower(`initialMinor`),FfiConverterLong.lower(`monthlyIncomeMinor`),FfiConverterLong.lower(`monthlyExpenseMeanMinor`),FfiConverterLong.lower(`monthlyExpenseStdMinor`),FfiConverterLong.lower(`annualReturnBps`),FfiConverterLong.lower(`annualReturnVolBps`),FfiConverterUInt.lower(`months`),FfiConverterLong.lower(`goalMinor`),FfiConverterUInt.lower(`runs`),_status)
+}
+    )
+    }
+    
+ fun `previewOpportunityCostFv`(`principalMinor`: kotlin.Long, `annualRateBps`: kotlin.Long, `years`: kotlin.UInt): kotlin.Long {
+            return FfiConverterLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_finance_ffi_fn_func_preview_opportunity_cost_fv(
+        FfiConverterLong.lower(`principalMinor`),FfiConverterLong.lower(`annualRateBps`),FfiConverterUInt.lower(`years`),_status)
 }
     )
     }

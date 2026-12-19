@@ -99,6 +99,9 @@ import id.financeplus.mobile.ui.ReportsScreen
 import id.financeplus.mobile.ui.SalarySetupSheet
 import id.financeplus.mobile.ui.SettingsScreen
 import id.financeplus.mobile.ui.StockOpnameDialog
+import android.speech.RecognizerIntent
+import id.financeplus.mobile.ui.WealthLabSheet
+import id.financeplus.mobile.widget.FinanceWidgetStore
 import id.financeplus.mobile.ui.TransactionsScreen
 import id.financeplus.mobile.ui.TransferDataScreen
 import id.financeplus.mobile.ui.WalletsScreen
@@ -112,6 +115,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        viewModel.onWidgetRefresh = { safe, status, needs, wants, ef ->
+            FinanceWidgetStore.saveAndRefresh(this, safe, status, needs, wants, ef)
+        }
         viewModel.refreshAiSettingsStatus(this)
         val initialSharedUris = extractSharedUris(intent)
         setContent {
@@ -307,6 +313,31 @@ private fun FinancePlusAppRoot(
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.restoreBackupFromUri(context, uri, pendingPassphrase) }
+
+    val exportQifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> if (uri != null) viewModel.exportQifToUri(context, uri) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+        val spoken = matches?.firstOrNull()
+        if (!spoken.isNullOrBlank()) viewModel.applyVoiceTranscript(spoken)
+    }
+
+    val launchVoice: () -> Unit = {
+        runCatching {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Contoh: Beli kopi 28 ribu pakai GoPay")
+            }
+            voiceLauncher.launch(intent)
+        }
+    }
+
+    var showWealthLab by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.needsOnboarding, state.workspace?.id) {
         snackbarHostState.currentSnackbarData?.dismiss()
@@ -623,6 +654,7 @@ private fun FinancePlusAppRoot(
                             onExportSyncV2 = { pendingSyncV2ExportDialog = true },
                             onImportSyncV2 = { pendingSyncV2ImportDialog = true },
                             onPayBill = viewModel::payRecurringBill,
+                            onOpenWealthLab = { showWealthLab = true },
                         )
                     }
                 }
@@ -640,6 +672,9 @@ private fun FinancePlusAppRoot(
             },
             onCaptureCamera = { triggerOcrCapture() },
             onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
+            onVoiceEntry = launchVoice,
+            onClearVoiceDraft = viewModel::clearVoiceDraft,
+            opportunityCostFv = viewModel::opportunityCostFv,
             onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey, bucketOverride ->
                 viewModel.postQuickEntry(
                     kind = kind,
@@ -656,6 +691,20 @@ private fun FinancePlusAppRoot(
                     onSuccess = { showQuickEntry = false },
                 )
             },
+        )
+    }
+
+    if (showWealthLab) {
+        WealthLabSheet(
+            state = state,
+            onDismiss = { showWealthLab = false },
+            onSaveEnvelope = viewModel::saveEnvelopeConfig,
+            onSaveDebt = viewModel::saveDebt,
+            onDeleteDebt = viewModel::deleteDebt,
+            onSaveHolding = viewModel::saveHolding,
+            onDeleteHolding = viewModel::deleteHolding,
+            onExportQif = { exportQifLauncher.launch("financeplus-${state.workspace?.id ?: "pribadi"}.qif") },
+            onToggleOppCost = viewModel::setShowOpportunityCostNudges,
         )
     }
 

@@ -45,6 +45,30 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".widget.SafeToSpendWidgetProvider"
+            android:exported="true"
+            android:label="Aman Hari Ini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_safe_to_spend_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.EnvelopeProgressWidgetProvider"
+            android:exported="true"
+            android:label="Progres Amplop">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_envelope_progress_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -104,6 +104,7 @@ data class UserPreferences(
     val piiRedactionEnabled: Boolean = true,
     val receiptRetentionDays: Int = 90,
     val cloudEndpointUrl: String = "",
+    val showOpportunityCostNudges: Boolean = true,
 )
 
 class AppPreferencesRepository(private val context: Context) {
@@ -121,6 +122,7 @@ class AppPreferencesRepository(private val context: Context) {
         val PII_REDACTION = booleanPreferencesKey("pii_redaction_enabled")
         val RETENTION_DAYS = stringPreferencesKey("receipt_retention_days")
         val CLOUD_ENDPOINT = stringPreferencesKey("cloud_endpoint_url")
+        val SHOW_OPP_COST = booleanPreferencesKey("show_opportunity_cost_nudges")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -148,6 +150,7 @@ class AppPreferencesRepository(private val context: Context) {
             piiRedactionEnabled = prefs[Keys.PII_REDACTION] ?: true,
             receiptRetentionDays = prefs[Keys.RETENTION_DAYS]?.toIntOrNull()?.coerceIn(30, 3650) ?: 90,
             cloudEndpointUrl = prefs[Keys.CLOUD_ENDPOINT] ?: "",
+            showOpportunityCostNudges = prefs[Keys.SHOW_OPP_COST] ?: true,
         )
     }
 
@@ -222,6 +225,10 @@ class AppPreferencesRepository(private val context: Context) {
 
     suspend fun setCloudEndpointUrl(url: String) {
         context.dataStore.edit { it[Keys.CLOUD_ENDPOINT] = url.trim() }
+    }
+
+    suspend fun setShowOpportunityCostNudges(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_OPP_COST] = enabled }
     }
 
     suspend fun clearAll() {
