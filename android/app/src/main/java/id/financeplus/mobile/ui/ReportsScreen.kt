@@ -518,11 +518,11 @@ fun ReportsScreen(
                     showExportSheet = false
                     onExportFplus()
                 }
-                ExportOptionRow("Ekspor Sinkronisasi v4", "Paket lintas perangkat Mobile–Web–Desktop") {
+                ExportOptionRow("Ekspor Paket Sinkronisasi", "Paket lintas perangkat tanpa internet") {
                     showExportSheet = false
                     onExportSyncV2()
                 }
-                ExportOptionRow("Impor Sinkronisasi v2–v4", "Pulihkan atau gabungkan data dari berkas") {
+                ExportOptionRow("Impor Paket Sinkronisasi", "Pulihkan atau gabungkan data dari berkas") {
                     showExportSheet = false
                     onImportSyncV2()
                 }

@@ -65,7 +65,7 @@ data class FinanceSemanticColors(
 )
 
 private val LightMoneyColors = FinanceSemanticColors(
-    income = Color(0xFF15803D),
+    income = Color(0xFF166534),
     incomeContainer = Color(0xFFE8F3EE),
     expense = Color(0xFFB91C1C),
     expenseContainer = Color(0xFFFEE2E2),
@@ -95,7 +95,7 @@ private val EmeraldLight = lightColorScheme(
     surfaceContainerLow = Color(0xFFF8FAFC),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFF1F5F9),
-    outline = Color(0xFF94A3B8),
+    outline = Color(0xFF64748B),
     outlineVariant = Color(0xFFE2E8F0),
     error = Color(0xFFB91C1C),
     onError = Color.White,

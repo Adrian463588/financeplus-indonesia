@@ -275,7 +275,7 @@ class FinancePlusLayoutTest {
                 )
             }
         }
-        composeRule.onNodeWithText("MATH_VERIFIED").assertIsDisplayed()
+        composeRule.onNodeWithText("Total Cocok").assertIsDisplayed()
         composeRule.onNodeWithText("Peringatan kemungkinan duplikat").assertIsDisplayed()
         composeRule.onNodeWithText("Beras 5kg", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Es Krim Magnum", substring = true).performScrollTo().assertIsDisplayed()

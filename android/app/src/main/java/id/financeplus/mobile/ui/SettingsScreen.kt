@@ -364,7 +364,7 @@ fun SettingsScreen(
                 enabled = backupPass.length >= 6 && !state.isBusy,
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContentColor = MaterialTheme.colorScheme.outline,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
                 modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Buat Cadangan") }
@@ -372,7 +372,7 @@ fun SettingsScreen(
                 onClick = { onRestoreBackup(backupPass) },
                 enabled = backupPass.length >= 6 && !state.isBusy,
                 colors = ButtonDefaults.outlinedButtonColors(
-                    disabledContentColor = MaterialTheme.colorScheme.outline,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
                 modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Pulihkan") }
