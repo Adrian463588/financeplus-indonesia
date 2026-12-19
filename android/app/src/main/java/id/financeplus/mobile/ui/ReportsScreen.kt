@@ -16,11 +16,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,18 +38,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.AppTopBar
+import id.financeplus.mobile.core.designsystem.BillTimelineState
+import id.financeplus.mobile.core.designsystem.BudgetGanttTimeline
+import id.financeplus.mobile.core.designsystem.ChartSliceData
+import id.financeplus.mobile.core.designsystem.DailyBarData
+import id.financeplus.mobile.core.designsystem.DailySpendBarChart
+import id.financeplus.mobile.core.designsystem.FinanceChartCard
+import id.financeplus.mobile.core.designsystem.FinanceDonutChart
 import id.financeplus.mobile.core.designsystem.FinanceMetricStrip
 import id.financeplus.mobile.core.designsystem.FinancePanel
 import id.financeplus.mobile.core.designsystem.FinanceProgress
+import id.financeplus.mobile.core.designsystem.GanttBillData
+import id.financeplus.mobile.core.designsystem.GanttBucketBarData
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
 import id.financeplus.mobile.core.designsystem.PeriodSelector
+import id.financeplus.mobile.core.designsystem.SixMonthTrendBarChart
+import id.financeplus.mobile.core.designsystem.TrendGroupData
+import id.financeplus.mobile.core.designsystem.bpsPercentLabel
+import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import id.financeplus.mobile.core.designsystem.formatIndonesianPeriod
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
     state: FinanceUiState,
@@ -49,10 +73,19 @@ fun ReportsScreen(
     onExportReportCsv: () -> Unit,
     onExportLedgerCsv: () -> Unit,
     onExportFplus: () -> Unit,
+    onExportRecapCsv: () -> Unit = {},
+    onExportRecapJson: () -> Unit = {},
+    onExportSyncV2: () -> Unit = {},
+    onImportSyncV2: () -> Unit = {},
+    onPayBill: (String) -> Unit = {},
 ) {
     val semantic = LocalFinanceSemanticColors.current
     val rep = state.report
     val hidden = state.prefs.hideBalances
+    var donutByBucket by rememberSaveable { mutableStateOf(false) }
+    var selectedSliceKey by remember { mutableStateOf<String?>(null) }
+    var selectedDay by remember { mutableStateOf<DailyBarData?>(null) }
+    val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -167,9 +200,149 @@ fun ReportsScreen(
             }
         }
 
+        state.personalAnalytics?.let { pa ->
+            item {
+                val activeSlices = if (donutByBucket) pa.bucketSlices else pa.categorySlices
+                FinanceChartCard(
+                    title = "Distribusi Pengeluaran",
+                    subtitle = if (donutByBucket) "Berdasarkan pos alokasi (termasuk tabungan/investasi)" else "Pengeluaran konsumsi per kategori",
+                    headerAction = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(
+                                selected = !donutByBucket,
+                                onClick = {
+                                    donutByBucket = false
+                                    selectedSliceKey = null
+                                },
+                                label = { Text("Kategori") },
+                            )
+                            FilterChip(
+                                selected = donutByBucket,
+                                onClick = {
+                                    donutByBucket = true
+                                    selectedSliceKey = null
+                                },
+                                label = { Text("Alokasi") },
+                            )
+                        }
+                    },
+                ) {
+                    FinanceDonutChart(
+                        slices = activeSlices.map {
+                            ChartSliceData(it.key, it.label, it.amountMinor, it.shareOfSpendBps, it.shareOfIncomeBps)
+                        },
+                        selectedKey = selectedSliceKey,
+                        hideBalances = hidden,
+                        centerTitle = if (donutByBucket) "Total Alokasi" else "Total Konsumsi",
+                        onSelectSlice = { selectedSliceKey = it },
+                    )
+                }
+            }
+
+            item {
+                FinanceChartCard(
+                    title = "Pengeluaran Harian",
+                    subtitle = "${formatIndonesianDate(pa.cycle.startDate)} – ${formatIndonesianDate(pa.cycle.endDate)}",
+                ) {
+                    DailySpendBarChart(
+                        points = pa.dailySeries.map {
+                            DailyBarData(it.date, it.dayIndex, it.livingSpentMinor, it.allowanceMinor, it.txCount)
+                        },
+                        selectedDate = selectedDay?.date,
+                        hideBalances = hidden,
+                        onSelectDay = { selectedDay = it },
+                    )
+                }
+            }
+
+            if (pa.bucketPacing.isNotEmpty() || pa.recurringBills.isNotEmpty()) {
+                item {
+                    FinanceChartCard(
+                        title = "Timeline Pacing & Tagihan",
+                        subtitle = "Posisi pemakaian anggaran & jatuh tempo siklus ini",
+                    ) {
+                        BudgetGanttTimeline(
+                            buckets = pa.bucketPacing.map {
+                                GanttBucketBarData(
+                                    key = it.bucketType.name,
+                                    label = it.label,
+                                    budgetMinor = it.budgetMinor,
+                                    spentMinor = it.spentMinor,
+                                    utilizationBps = it.utilizationBps,
+                                    overageMinor = it.overageMinor,
+                                    isOverBudget = it.isOverBudget,
+                                )
+                            },
+                            bills = pa.recurringBills.map {
+                                GanttBillData(
+                                    id = it.reminderId,
+                                    title = it.title,
+                                    amountMinor = it.amountMinor,
+                                    dueDate = it.dueDate,
+                                    windowStartDay = it.windowStartDay,
+                                    windowEndDay = it.windowEndDay,
+                                    state = when (it.status) {
+                                        FfiBillStatus.PAID -> BillTimelineState.PAID
+                                        FfiBillStatus.OVERDUE -> BillTimelineState.OVERDUE
+                                        FfiBillStatus.UPCOMING -> BillTimelineState.UPCOMING
+                                    },
+                                )
+                            },
+                            elapsedDays = pa.cycle.elapsedDays,
+                            totalDays = pa.cycle.totalDays,
+                            hideBalances = hidden,
+                            onPayBill = { bill -> onPayBill(bill.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        state.monthlyRecap?.let { recap ->
+            item {
+                FinanceChartCard(
+                    title = "Rekapan Bulanan & Tren 6 Bulan",
+                    subtitle = formatIndonesianPeriod(recap.cycle.cycleLabel),
+                ) {
+                    FinanceMetricStrip(
+                        listOf(
+                            "Kebutuhan Pokok" to visibleIdr(recap.baselineNeedsMinor, hidden),
+                            "Rata-rata/Hari" to visibleIdr(recap.dailyAverageSpendMinor, hidden),
+                            "Rasio Tabungan" to if (hidden) "•••" else bpsPercentLabel(recap.netSavingsRateBps),
+                        ),
+                    )
+                    recap.highestSpendDate?.let { hd ->
+                        if (!hidden) {
+                            Text(
+                                "Hari tertinggi: ${formatIndonesianDate(hd)} (${formatIdrMinor(recap.highestSpendMinor)})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    SixMonthTrendBarChart(
+                        trends = recap.trends.map {
+                            TrendGroupData(it.cycleLabel, it.incomeMinor, it.livingCostMinor, it.savedInvestedMinor)
+                        },
+                        hideBalances = hidden,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                        OutlinedButton(
+                            onClick = onExportRecapCsv,
+                            modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                        ) { Text("Rekap CSV") }
+                        OutlinedButton(
+                            onClick = onExportRecapJson,
+                            modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                        ) { Text("Rekap JSON") }
+                    }
+                }
+            }
+        }
+
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Text("Ekspor laporan", style = MaterialTheme.typography.titleMedium)
+                Text("Ekspor & Sinkronisasi (.fplus v2)", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Button(
                         onClick = onExportPdf,
@@ -190,7 +363,49 @@ fun ReportsScreen(
                     OutlinedButton(
                         onClick = onExportFplus,
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor .fplus") }
+                    ) { Text("Buku .fplus") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    OutlinedButton(
+                        onClick = onExportSyncV2,
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("Ekspor Sync v2") }
+                    OutlinedButton(
+                        onClick = onImportSyncV2,
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("Impor Sync v2") }
+                }
+            }
+        }
+    }
+
+    selectedDay?.let { day ->
+        val dayJournals = state.journals.filter { it.localDate == day.date }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { selectedDay = null }, sheetState = sheetState) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                Text("Transaksi ${formatIndonesianDate(day.date)}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Total konsumsi: ${visibleIdr(day.spentMinor, hidden)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (dayJournals.isEmpty()) {
+                    Text("Tidak ada catatan transaksi pada tanggal ini.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    dayJournals.forEach { j ->
+                        JournalListRow(
+                            journal = j,
+                            accounts = accounts,
+                            hideAmount = hidden,
+                            context = journalStatusLabel(j.status),
+                            onClick = {},
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    }
                 }
             }
         }

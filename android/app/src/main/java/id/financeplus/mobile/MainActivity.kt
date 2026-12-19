@@ -91,6 +91,7 @@ import id.financeplus.mobile.ui.PersonalHomeScreen
 import id.financeplus.mobile.ui.PosCashCountDialog
 import id.financeplus.mobile.ui.QuickEntrySheet
 import id.financeplus.mobile.ui.ReportsScreen
+import id.financeplus.mobile.ui.SalarySetupSheet
 import id.financeplus.mobile.ui.SettingsScreen
 import id.financeplus.mobile.ui.StockOpnameDialog
 import id.financeplus.mobile.ui.TransactionsScreen
@@ -162,6 +163,8 @@ private fun FinancePlusAppRoot(
     var pendingRestoreDialog by remember { mutableStateOf(false) }
     var showBusinessImport by rememberSaveable { mutableStateOf(false) }
     var pendingPersonalFplusDialog by remember { mutableStateOf(false) }
+    var pendingSyncV2ExportDialog by remember { mutableStateOf(false) }
+    var pendingSyncV2ImportDialog by remember { mutableStateOf(false) }
     var showCameraCapture by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -205,6 +208,22 @@ private fun FinancePlusAppRoot(
     val exportPersonalFplusLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri -> if (uri != null) viewModel.exportFplusToUri(context, uri, pendingPassphrase, isBusiness = false) }
+
+    val exportRecapCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> if (uri != null) viewModel.exportMonthlyRecapCsvToUri(context, uri) }
+
+    val exportRecapJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) viewModel.exportMonthlyRecapJsonToUri(context, uri) }
+
+    val exportSyncV2Launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> if (uri != null) viewModel.exportPersonalSyncV2ToUri(context, uri, pendingPassphrase) }
+
+    val importSyncV2Launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.importPersonalSyncV2FromUri(context, uri, pendingPassphrase) }
 
     val importFplusLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -312,6 +331,7 @@ private fun FinancePlusAppRoot(
     var personalTab by rememberSaveable { mutableStateOf(PersonalTab.RINGKASAN) }
     var businessTab by rememberSaveable { mutableStateOf(BusinessTab.RINGKASAN) }
     var showQuickEntry by rememberSaveable { mutableStateOf(false) }
+    var showSalarySetup by rememberSaveable { mutableStateOf(false) }
     var showBusinessCapture by rememberSaveable { mutableStateOf(false) }
     var showPosDialog by rememberSaveable { mutableStateOf(false) }
     var showStockDialog by rememberSaveable { mutableStateOf(false) }
@@ -492,6 +512,8 @@ private fun FinancePlusAppRoot(
                             onOpenWallets = { showWallets = true },
                             onOpenSettings = { showSettings = true },
                             onOpenTransactions = { personalTab = PersonalTab.TRANSAKSI },
+                            onOpenSalarySetup = { showSalarySetup = true },
+                            onExecutePaydaySplit = { viewModel.executePaydaySplit() },
                         )
                         PersonalTab.TRANSAKSI -> TransactionsScreen(
                             state = state,
@@ -507,6 +529,8 @@ private fun FinancePlusAppRoot(
                             onUpsertBudget = viewModel::upsertBudget,
                             onUpsertGoal = viewModel::upsertGoal,
                             onCreateReminder = viewModel::createReminder,
+                            onOpenSalarySetup = { showSalarySetup = true },
+                            onPayBill = viewModel::payRecurringBill,
                         )
                         PersonalTab.LAPORAN -> ReportsScreen(
                             state = state,
@@ -515,6 +539,11 @@ private fun FinancePlusAppRoot(
                             onExportReportCsv = { exportReportCsvLauncher.launch("ringkasan-${state.workspace.id}.csv") },
                             onExportLedgerCsv = { exportLedgerCsvLauncher.launch("jurnal-${state.workspace.id}.csv") },
                             onExportFplus = { pendingPersonalFplusDialog = true },
+                            onExportRecapCsv = { exportRecapCsvLauncher.launch("rekap-${state.workspace.id}.csv") },
+                            onExportRecapJson = { exportRecapJsonLauncher.launch("rekap-${state.workspace.id}.json") },
+                            onExportSyncV2 = { pendingSyncV2ExportDialog = true },
+                            onImportSyncV2 = { pendingSyncV2ImportDialog = true },
+                            onPayBill = viewModel::payRecurringBill,
                         )
                     }
                 }
@@ -532,7 +561,7 @@ private fun FinancePlusAppRoot(
             },
             onCaptureCamera = { triggerOcrCapture() },
             onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
-            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey ->
+            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey, bucketOverride ->
                 viewModel.postQuickEntry(
                     kind = kind,
                     localDate = date,
@@ -544,9 +573,31 @@ private fun FinancePlusAppRoot(
                     totalMinor = total,
                     evidenceId = evId,
                     idempotencyKey = idempotencyKey,
+                    bucketOverride = bucketOverride,
                     onSuccess = { showQuickEntry = false },
                 )
             },
+        )
+    }
+
+    if (showSalarySetup) {
+        SalarySetupSheet(
+            state = state,
+            onPreviewSplit = viewModel::previewSalarySplit,
+            onSavePlan = { net, side, preset, custom, payday, efMult, cascade ->
+                viewModel.saveSalaryPlan(
+                    netIncomeMinor = net,
+                    sideIncomeMinor = side,
+                    preset = preset,
+                    customBuckets = custom,
+                    paydayDay = payday,
+                    efMultiplierMonths = efMult,
+                    autoCascadeEf = cascade,
+                    onSuccess = { showSalarySetup = false },
+                )
+            },
+            onSetCategoryBucket = viewModel::setCategoryBucket,
+            onDismiss = { showSalarySetup = false },
         )
     }
 
@@ -612,6 +663,30 @@ private fun FinancePlusAppRoot(
                 pendingPassphrase = pass
                 pendingPersonalFplusDialog = false
                 exportPersonalFplusLauncher.launch("pribadi-${state.workspace.id}.fplus")
+            },
+        )
+    }
+
+    if (pendingSyncV2ExportDialog) {
+        PassphrasePromptDialog(
+            title = "Ekspor Sinkron Pribadi (.fplus v2)",
+            onDismiss = { pendingSyncV2ExportDialog = false },
+            onConfirm = { pass ->
+                pendingPassphrase = pass
+                pendingSyncV2ExportDialog = false
+                exportSyncV2Launcher.launch("sync-v2-${state.workspace.id}.fplus")
+            },
+        )
+    }
+
+    if (pendingSyncV2ImportDialog) {
+        PassphrasePromptDialog(
+            title = "Impor Sinkron Pribadi (.fplus v2)",
+            onDismiss = { pendingSyncV2ImportDialog = false },
+            onConfirm = { pass ->
+                pendingPassphrase = pass
+                pendingSyncV2ImportDialog = false
+                importSyncV2Launcher.launch(arrayOf("*/*"))
             },
         )
     }

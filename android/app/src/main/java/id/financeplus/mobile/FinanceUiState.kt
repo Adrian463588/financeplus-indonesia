@@ -4,14 +4,18 @@ import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
+import id.financeplus.mobile.bridge.uniffi.FfiCategoryBucketMap
 import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
 import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
 import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
+import id.financeplus.mobile.bridge.uniffi.FfiPersonalAnalytics
 import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
 import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiSalaryPlan
 import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
 import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
@@ -60,6 +64,10 @@ data class FinanceUiState(
     val budgets: List<FfiBudgetItem> = emptyList(),
     val goals: List<FfiSavingsGoal> = emptyList(),
     val reminders: List<FfiRecurringReminder> = emptyList(),
+    val salaryPlan: FfiSalaryPlan? = null,
+    val categoryBuckets: List<FfiCategoryBucketMap> = emptyList(),
+    val personalAnalytics: FfiPersonalAnalytics? = null,
+    val monthlyRecap: FfiMonthlyRecap? = null,
     val evidenceList: List<FfiEvidenceRecord> = emptyList(),
     val reportPeriodKind: FfiPeriodKind = FfiPeriodKind.MONTHLY,
     val reportAnchorDate: String = "",

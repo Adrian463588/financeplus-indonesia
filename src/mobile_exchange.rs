@@ -197,6 +197,7 @@ pub fn export_reference_fplus(
             reference: Some(reference),
             snapshot: Some(snapshot),
             acks: None,
+            personal_finance: None,
         },
         passphrase,
     )
@@ -472,6 +473,7 @@ pub fn import_fplus_and_approve(
             reference: None,
             snapshot: Some(snapshot),
             acks: Some(acks),
+            personal_finance: None,
         },
         passphrase,
     )

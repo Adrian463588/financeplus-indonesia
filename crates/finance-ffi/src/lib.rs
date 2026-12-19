@@ -7,10 +7,19 @@ use finance_core::{
         format_idr,
     },
     exchange::{
-        MobileImportSummary, PackageKind, export_business_captures_fplus,
-        export_personal_ledger_fplus, import_fplus_into_mobile,
+        MobileImportSummary, PackageKind, PersonalSyncSummary, export_business_captures_fplus,
+        export_personal_ledger_fplus, export_personal_sync_v2_fplus, import_fplus_into_mobile,
+        import_personal_sync_v2_fplus,
     },
     ocr::parse_ocr_text,
+    personal_finance::{
+        AllocationBucket, BucketInput, BucketPacingItem, BucketType, BurnRateStatus,
+        CategoryBucketMapping, DailySpendPoint, EmergencyFundStatus, LivingCostSummary,
+        MonthlyRecap, MonthlyTrendPoint, PaydayCycleRange, PersonalAnalytics, RecurringBillStatus,
+        RecurringBillView, SalaryPlan, SalaryPreset, ShareSlice, SyncState,
+        allocate_salary_hamilton, export_monthly_recap_csv as core_export_recap_csv,
+        export_monthly_recap_json as core_export_recap_json, preset_buckets,
+    },
     reporting::{
         CategoryBreakdown, FinancialReport, PeriodKind, ReportPeriod, export_ledger_postings_csv,
         export_report_csv,
@@ -812,6 +821,7 @@ impl From<MobileImportSummary> for FfiImportSummary {
             PackageKind::Reference => "reference",
             PackageKind::Capture => "capture",
             PackageKind::PersonalLedger => "personal_ledger",
+            PackageKind::PersonalFinanceSync => "personal_finance_sync",
             PackageKind::Ack => "ack",
             PackageKind::Snapshot => "snapshot",
         };
@@ -1339,6 +1349,737 @@ impl FinanceEngine {
             .export_encrypted_backup(&self.workspace_id, &passphrase, Path::new(&dest_path))
             .map_err(Into::into)
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_salary_plan(
+        &self,
+        net_income_minor: i64,
+        side_income_minor: i64,
+        preset: FfiSalaryPreset,
+        custom_buckets: Vec<FfiBucketInput>,
+        payday_day: u32,
+        ef_multiplier_months: u32,
+        auto_cascade_ef: bool,
+    ) -> Result<FfiSalaryPlan, FfiError> {
+        let mut guard = self.lock_store()?;
+        let core_custom: Vec<BucketInput> = custom_buckets.into_iter().map(Into::into).collect();
+        Ok(guard
+            .save_salary_plan(
+                &self.workspace_id,
+                net_income_minor,
+                side_income_minor,
+                preset.into(),
+                &core_custom,
+                payday_day,
+                ef_multiplier_months,
+                auto_cascade_ef,
+                0,
+            )?
+            .into())
+    }
+
+    pub fn get_salary_plan(&self) -> Result<Option<FfiSalaryPlan>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard.get_salary_plan(&self.workspace_id)?.map(Into::into))
+    }
+
+    pub fn set_category_bucket(
+        &self,
+        account_code: String,
+        bucket_type: FfiBucketType,
+    ) -> Result<(), FfiError> {
+        let mut guard = self.lock_store()?;
+        guard
+            .set_category_bucket(&self.workspace_id, &account_code, bucket_type.into(), 0)
+            .map_err(Into::into)
+    }
+
+    pub fn list_category_buckets(&self) -> Result<Vec<FfiCategoryBucketMap>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_category_buckets(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn set_journal_bucket_override(
+        &self,
+        journal_id: String,
+        bucket_type: FfiBucketType,
+    ) -> Result<(), FfiError> {
+        let mut guard = self.lock_store()?;
+        guard
+            .set_journal_bucket_override(&self.workspace_id, &journal_id, bucket_type.into())
+            .map_err(Into::into)
+    }
+
+    pub fn execute_payday_split(
+        &self,
+        local_date: String,
+        source_wallet_code: String,
+    ) -> Result<Vec<FfiJournalEntry>, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .execute_payday_split(&self.workspace_id, &local_date, &source_wallet_code)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn list_recurring_bills(
+        &self,
+        anchor_date: String,
+    ) -> Result<Vec<FfiRecurringBillView>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_recurring_bills_for_cycle(&self.workspace_id, &anchor_date)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn pay_recurring_bill(
+        &self,
+        reminder_id: String,
+        paid_date: String,
+    ) -> Result<FfiJournalEntry, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .pay_recurring_bill(&self.workspace_id, &reminder_id, &paid_date)?
+            .into())
+    }
+
+    pub fn get_personal_analytics(
+        &self,
+        anchor_date: String,
+    ) -> Result<FfiPersonalAnalytics, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .get_personal_analytics(&self.workspace_id, &anchor_date)?
+            .into())
+    }
+
+    pub fn get_monthly_recap(
+        &self,
+        anchor_date: String,
+        trend_months: u32,
+    ) -> Result<FfiMonthlyRecap, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .get_monthly_recap(
+                &self.workspace_id,
+                &anchor_date,
+                usize::try_from(trend_months).unwrap_or(6),
+            )?
+            .into())
+    }
+
+    pub fn export_monthly_recap_csv(
+        &self,
+        anchor_date: String,
+        trend_months: u32,
+    ) -> Result<String, FfiError> {
+        let guard = self.lock_store()?;
+        let recap = guard.get_monthly_recap(
+            &self.workspace_id,
+            &anchor_date,
+            usize::try_from(trend_months).unwrap_or(6),
+        )?;
+        core_export_recap_csv(&recap).map_err(Into::into)
+    }
+
+    pub fn export_monthly_recap_json(
+        &self,
+        anchor_date: String,
+        trend_months: u32,
+    ) -> Result<String, FfiError> {
+        let guard = self.lock_store()?;
+        let recap = guard.get_monthly_recap(
+            &self.workspace_id,
+            &anchor_date,
+            usize::try_from(trend_months).unwrap_or(6),
+        )?;
+        core_export_recap_json(&recap).map_err(Into::into)
+    }
+
+    pub fn export_personal_sync_v2_fplus(
+        &self,
+        passphrase: String,
+        anchor_date: String,
+    ) -> Result<Vec<u8>, FfiError> {
+        let guard = self.lock_store()?;
+        export_personal_sync_v2_fplus(&guard, &self.workspace_id, &passphrase, &anchor_date)
+            .map_err(Into::into)
+    }
+
+    pub fn import_personal_sync_v2_fplus(
+        &self,
+        passphrase: String,
+        package_bytes: Vec<u8>,
+    ) -> Result<FfiPersonalSyncSummary, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(import_personal_sync_v2_fplus(
+            &mut guard,
+            &self.workspace_id,
+            &package_bytes,
+            &passphrase,
+        )?
+        .into())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiBucketType {
+    Needs,
+    Wants,
+    EmergencyFund,
+    Investment,
+    Giving,
+}
+
+impl From<BucketType> for FfiBucketType {
+    fn from(v: BucketType) -> Self {
+        match v {
+            BucketType::Needs => Self::Needs,
+            BucketType::Wants => Self::Wants,
+            BucketType::EmergencyFund => Self::EmergencyFund,
+            BucketType::Investment => Self::Investment,
+            BucketType::Giving => Self::Giving,
+        }
+    }
+}
+
+impl From<FfiBucketType> for BucketType {
+    fn from(v: FfiBucketType) -> Self {
+        match v {
+            FfiBucketType::Needs => Self::Needs,
+            FfiBucketType::Wants => Self::Wants,
+            FfiBucketType::EmergencyFund => Self::EmergencyFund,
+            FfiBucketType::Investment => Self::Investment,
+            FfiBucketType::Giving => Self::Giving,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiSalaryPreset {
+    Pareto80_20,
+    Classic50_30_20,
+    WealthBuilder50_20_20_10,
+    Starter70_20_10,
+    Custom,
+}
+
+impl From<SalaryPreset> for FfiSalaryPreset {
+    fn from(v: SalaryPreset) -> Self {
+        match v {
+            SalaryPreset::Pareto80_20 => Self::Pareto80_20,
+            SalaryPreset::Classic50_30_20 => Self::Classic50_30_20,
+            SalaryPreset::WealthBuilder50_20_20_10 => Self::WealthBuilder50_20_20_10,
+            SalaryPreset::Starter70_20_10 => Self::Starter70_20_10,
+            SalaryPreset::Custom => Self::Custom,
+        }
+    }
+}
+
+impl From<FfiSalaryPreset> for SalaryPreset {
+    fn from(v: FfiSalaryPreset) -> Self {
+        match v {
+            FfiSalaryPreset::Pareto80_20 => Self::Pareto80_20,
+            FfiSalaryPreset::Classic50_30_20 => Self::Classic50_30_20,
+            FfiSalaryPreset::WealthBuilder50_20_20_10 => Self::WealthBuilder50_20_20_10,
+            FfiSalaryPreset::Starter70_20_10 => Self::Starter70_20_10,
+            FfiSalaryPreset::Custom => Self::Custom,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiBurnRateStatus {
+    OnTrack,
+    OnPace,
+    Overspending,
+}
+
+impl From<BurnRateStatus> for FfiBurnRateStatus {
+    fn from(v: BurnRateStatus) -> Self {
+        match v {
+            BurnRateStatus::OnTrack => Self::OnTrack,
+            BurnRateStatus::OnPace => Self::OnPace,
+            BurnRateStatus::Overspending => Self::Overspending,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiBillStatus {
+    Paid,
+    Upcoming,
+    Overdue,
+}
+
+impl From<RecurringBillStatus> for FfiBillStatus {
+    fn from(v: RecurringBillStatus) -> Self {
+        match v {
+            RecurringBillStatus::Paid => Self::Paid,
+            RecurringBillStatus::Upcoming => Self::Upcoming,
+            RecurringBillStatus::Overdue => Self::Overdue,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiSyncState {
+    Pending,
+    Synced,
+    Conflict,
+}
+
+impl From<SyncState> for FfiSyncState {
+    fn from(v: SyncState) -> Self {
+        match v {
+            SyncState::Pending => Self::Pending,
+            SyncState::Synced => Self::Synced,
+            SyncState::Conflict => Self::Conflict,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBucketInput {
+    pub bucket_type: FfiBucketType,
+    pub label: String,
+    pub percent: u8,
+}
+
+impl From<FfiBucketInput> for BucketInput {
+    fn from(v: FfiBucketInput) -> Self {
+        Self::new(v.bucket_type.into(), v.label, v.percent)
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiAllocationBucket {
+    pub id: String,
+    pub bucket_type: FfiBucketType,
+    pub label: String,
+    pub percent: u8,
+    pub allocated_minor: i64,
+    pub sort_order: i64,
+    pub sync_state: FfiSyncState,
+}
+
+impl From<AllocationBucket> for FfiAllocationBucket {
+    fn from(v: AllocationBucket) -> Self {
+        Self {
+            id: v.id,
+            bucket_type: v.bucket_type.into(),
+            label: v.label,
+            percent: v.percent,
+            allocated_minor: v.allocated_minor,
+            sort_order: v.sort_order,
+            sync_state: v.sync_state.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiSalaryPlan {
+    pub id: String,
+    pub workspace_id: String,
+    pub net_income_minor: i64,
+    pub side_income_minor: i64,
+    pub total_income_minor: i64,
+    pub preset: FfiSalaryPreset,
+    pub payday_day: u32,
+    pub ef_multiplier_months: u32,
+    pub auto_cascade_ef: bool,
+    pub buckets: Vec<FfiAllocationBucket>,
+    pub updated_at_epoch_ms: i64,
+    pub sync_state: FfiSyncState,
+}
+
+impl From<SalaryPlan> for FfiSalaryPlan {
+    fn from(v: SalaryPlan) -> Self {
+        Self {
+            id: v.id,
+            workspace_id: v.workspace_id,
+            net_income_minor: v.net_income_minor,
+            side_income_minor: v.side_income_minor,
+            total_income_minor: v.total_income_minor,
+            preset: v.preset.into(),
+            payday_day: v.payday_day,
+            ef_multiplier_months: v.ef_multiplier_months,
+            auto_cascade_ef: v.auto_cascade_ef,
+            buckets: v.buckets.into_iter().map(Into::into).collect(),
+            updated_at_epoch_ms: v.updated_at_epoch_ms,
+            sync_state: v.sync_state.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiCategoryBucketMap {
+    pub workspace_id: String,
+    pub account_code: String,
+    pub account_name: String,
+    pub bucket_type: FfiBucketType,
+    pub sync_state: FfiSyncState,
+}
+
+impl From<CategoryBucketMapping> for FfiCategoryBucketMap {
+    fn from(v: CategoryBucketMapping) -> Self {
+        Self {
+            workspace_id: v.workspace_id,
+            account_code: v.account_code,
+            account_name: v.account_name,
+            bucket_type: v.bucket_type.into(),
+            sync_state: v.sync_state.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiEmergencyFundStatus {
+    pub baseline_needs_minor: i64,
+    pub used_rolling_average: bool,
+    pub multiplier_months: u32,
+    pub target_minor: i64,
+    pub current_minor: i64,
+    pub remaining_minor: i64,
+    pub progress_bps: Option<i64>,
+    pub months_covered_tenths: Option<i64>,
+    pub estimated_months_to_full: Option<i64>,
+    pub is_funded: bool,
+    pub recommend_cascade_to_investment: bool,
+}
+
+impl From<EmergencyFundStatus> for FfiEmergencyFundStatus {
+    fn from(v: EmergencyFundStatus) -> Self {
+        Self {
+            baseline_needs_minor: v.baseline_needs_minor,
+            used_rolling_average: v.used_rolling_average,
+            multiplier_months: v.multiplier_months,
+            target_minor: v.target_minor,
+            current_minor: v.current_minor,
+            remaining_minor: v.remaining_minor,
+            progress_bps: v.progress_bps,
+            months_covered_tenths: v.months_covered_tenths,
+            estimated_months_to_full: v.estimated_months_to_full,
+            is_funded: v.is_funded,
+            recommend_cascade_to_investment: v.recommend_cascade_to_investment,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiPaydayCycle {
+    pub cycle_label: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub payday_day: u32,
+    pub total_days: i64,
+    pub elapsed_days: i64,
+    pub remaining_days: i64,
+}
+
+impl From<PaydayCycleRange> for FfiPaydayCycle {
+    fn from(v: PaydayCycleRange) -> Self {
+        Self {
+            cycle_label: v.cycle_label,
+            start_date: v.start_date,
+            end_date: v.end_date,
+            payday_day: v.payday_day,
+            total_days: v.total_days,
+            elapsed_days: v.elapsed_days,
+            remaining_days: v.remaining_days,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiLivingCostSummary {
+    pub net_income_minor: i64,
+    pub living_budget_minor: i64,
+    pub needs_budget_minor: i64,
+    pub wants_budget_minor: i64,
+    pub emergency_budget_minor: i64,
+    pub investment_budget_minor: i64,
+    pub needs_spent_minor: i64,
+    pub wants_spent_minor: i64,
+    pub giving_spent_minor: i64,
+    pub living_cost_minor: i64,
+    pub emergency_contributed_minor: i64,
+    pub investment_contributed_minor: i64,
+    pub daily_baseline_allowance_minor: i64,
+    pub daily_safe_to_spend_minor: i64,
+    pub burn_rate_bps: Option<i64>,
+    pub burn_rate_status: FfiBurnRateStatus,
+    pub net_surplus_minor: i64,
+    pub net_savings_rate_bps: Option<i64>,
+}
+
+impl From<LivingCostSummary> for FfiLivingCostSummary {
+    fn from(v: LivingCostSummary) -> Self {
+        Self {
+            net_income_minor: v.net_income_minor,
+            living_budget_minor: v.living_budget_minor,
+            needs_budget_minor: v.needs_budget_minor,
+            wants_budget_minor: v.wants_budget_minor,
+            emergency_budget_minor: v.emergency_budget_minor,
+            investment_budget_minor: v.investment_budget_minor,
+            needs_spent_minor: v.needs_spent_minor,
+            wants_spent_minor: v.wants_spent_minor,
+            giving_spent_minor: v.giving_spent_minor,
+            living_cost_minor: v.living_cost_minor,
+            emergency_contributed_minor: v.emergency_contributed_minor,
+            investment_contributed_minor: v.investment_contributed_minor,
+            daily_baseline_allowance_minor: v.daily_baseline_allowance_minor,
+            daily_safe_to_spend_minor: v.daily_safe_to_spend_minor,
+            burn_rate_bps: v.burn_rate_bps,
+            burn_rate_status: v.burn_rate_status.into(),
+            net_surplus_minor: v.net_surplus_minor,
+            net_savings_rate_bps: v.net_savings_rate_bps,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiDailySpendPoint {
+    pub date: String,
+    pub day_index: i64,
+    pub living_spent_minor: i64,
+    pub allowance_minor: i64,
+    pub tx_count: i64,
+}
+
+impl From<DailySpendPoint> for FfiDailySpendPoint {
+    fn from(v: DailySpendPoint) -> Self {
+        Self {
+            date: v.date,
+            day_index: v.day_index,
+            living_spent_minor: v.living_spent_minor,
+            allowance_minor: v.allowance_minor,
+            tx_count: v.tx_count,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiShareSlice {
+    pub key: String,
+    pub label: String,
+    pub amount_minor: i64,
+    pub share_of_spend_bps: i64,
+    pub share_of_income_bps: Option<i64>,
+}
+
+impl From<ShareSlice> for FfiShareSlice {
+    fn from(v: ShareSlice) -> Self {
+        Self {
+            key: v.key,
+            label: v.label,
+            amount_minor: v.amount_minor,
+            share_of_spend_bps: v.share_of_spend_bps,
+            share_of_income_bps: v.share_of_income_bps,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBucketPacingItem {
+    pub bucket_type: FfiBucketType,
+    pub label: String,
+    pub budget_minor: i64,
+    pub spent_minor: i64,
+    pub utilization_bps: Option<i64>,
+    pub overage_minor: i64,
+    pub is_over_budget: bool,
+}
+
+impl From<BucketPacingItem> for FfiBucketPacingItem {
+    fn from(v: BucketPacingItem) -> Self {
+        Self {
+            bucket_type: v.bucket_type.into(),
+            label: v.label,
+            budget_minor: v.budget_minor,
+            spent_minor: v.spent_minor,
+            utilization_bps: v.utilization_bps,
+            overage_minor: v.overage_minor,
+            is_over_budget: v.is_over_budget,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiRecurringBillView {
+    pub reminder_id: String,
+    pub title: String,
+    pub amount_minor: i64,
+    pub wallet_code: String,
+    pub category_code: String,
+    pub due_date: String,
+    pub window_start_day: i64,
+    pub window_end_day: i64,
+    pub status: FfiBillStatus,
+}
+
+impl From<RecurringBillView> for FfiRecurringBillView {
+    fn from(v: RecurringBillView) -> Self {
+        Self {
+            reminder_id: v.reminder_id,
+            title: v.title,
+            amount_minor: v.amount_minor,
+            wallet_code: v.wallet_code,
+            category_code: v.category_code,
+            due_date: v.due_date,
+            window_start_day: v.window_start_day,
+            window_end_day: v.window_end_day,
+            status: v.status.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiPersonalAnalytics {
+    pub workspace_id: String,
+    pub cycle: FfiPaydayCycle,
+    pub plan: Option<FfiSalaryPlan>,
+    pub summary: FfiLivingCostSummary,
+    pub emergency_fund: FfiEmergencyFundStatus,
+    pub payday_split_executed: bool,
+    pub daily_series: Vec<FfiDailySpendPoint>,
+    pub category_slices: Vec<FfiShareSlice>,
+    pub bucket_slices: Vec<FfiShareSlice>,
+    pub bucket_pacing: Vec<FfiBucketPacingItem>,
+    pub recurring_bills: Vec<FfiRecurringBillView>,
+}
+
+impl From<PersonalAnalytics> for FfiPersonalAnalytics {
+    fn from(v: PersonalAnalytics) -> Self {
+        Self {
+            workspace_id: v.workspace_id,
+            cycle: v.cycle.into(),
+            plan: v.plan.map(Into::into),
+            summary: v.summary.into(),
+            emergency_fund: v.emergency_fund.into(),
+            payday_split_executed: v.payday_split_executed,
+            daily_series: v.daily_series.into_iter().map(Into::into).collect(),
+            category_slices: v.category_slices.into_iter().map(Into::into).collect(),
+            bucket_slices: v.bucket_slices.into_iter().map(Into::into).collect(),
+            bucket_pacing: v.bucket_pacing.into_iter().map(Into::into).collect(),
+            recurring_bills: v.recurring_bills.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiMonthlyTrendPoint {
+    pub cycle_label: String,
+    pub income_minor: i64,
+    pub living_cost_minor: i64,
+    pub saved_invested_minor: i64,
+}
+
+impl From<MonthlyTrendPoint> for FfiMonthlyTrendPoint {
+    fn from(v: MonthlyTrendPoint) -> Self {
+        Self {
+            cycle_label: v.cycle_label,
+            income_minor: v.income_minor,
+            living_cost_minor: v.living_cost_minor,
+            saved_invested_minor: v.saved_invested_minor,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiMonthlyRecap {
+    pub workspace_id: String,
+    pub workspace_name: String,
+    pub currency: String,
+    pub cycle: FfiPaydayCycle,
+    pub net_income_minor: i64,
+    pub baseline_needs_minor: i64,
+    pub wants_and_giving_minor: i64,
+    pub total_living_cost_minor: i64,
+    pub daily_average_spend_minor: i64,
+    pub highest_spend_date: Option<String>,
+    pub highest_spend_minor: i64,
+    pub emergency_allocated_minor: i64,
+    pub emergency_actual_minor: i64,
+    pub investment_allocated_minor: i64,
+    pub investment_actual_minor: i64,
+    pub net_surplus_minor: i64,
+    pub net_savings_rate_bps: Option<i64>,
+    pub trends: Vec<FfiMonthlyTrendPoint>,
+}
+
+impl From<MonthlyRecap> for FfiMonthlyRecap {
+    fn from(v: MonthlyRecap) -> Self {
+        Self {
+            workspace_id: v.workspace_id,
+            workspace_name: v.workspace_name,
+            currency: v.currency,
+            cycle: v.cycle.into(),
+            net_income_minor: v.net_income_minor,
+            baseline_needs_minor: v.baseline_needs_minor,
+            wants_and_giving_minor: v.wants_and_giving_minor,
+            total_living_cost_minor: v.total_living_cost_minor,
+            daily_average_spend_minor: v.daily_average_spend_minor,
+            highest_spend_date: v.highest_spend_date,
+            highest_spend_minor: v.highest_spend_minor,
+            emergency_allocated_minor: v.emergency_allocated_minor,
+            emergency_actual_minor: v.emergency_actual_minor,
+            investment_allocated_minor: v.investment_allocated_minor,
+            investment_actual_minor: v.investment_actual_minor,
+            net_surplus_minor: v.net_surplus_minor,
+            net_savings_rate_bps: v.net_savings_rate_bps,
+            trends: v.trends.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiPersonalSyncSummary {
+    pub package_id: String,
+    pub salary_plan_updated: bool,
+    pub category_maps_applied: u64,
+    pub bills_applied: u64,
+    pub duplicate_skipped: u64,
+    pub conflicts: u64,
+}
+
+impl From<PersonalSyncSummary> for FfiPersonalSyncSummary {
+    fn from(v: PersonalSyncSummary) -> Self {
+        Self {
+            package_id: v.package_id,
+            salary_plan_updated: v.salary_plan_updated,
+            category_maps_applied: u64::try_from(v.category_maps_applied).unwrap_or(0),
+            bills_applied: u64::try_from(v.bills_applied).unwrap_or(0),
+            duplicate_skipped: u64::try_from(v.duplicate_skipped).unwrap_or(0),
+            conflicts: u64::try_from(v.conflicts).unwrap_or(0),
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn preview_salary_split(
+    total_income_minor: i64,
+    preset: FfiSalaryPreset,
+    custom_buckets: Vec<FfiBucketInput>,
+    cascade_ef_to_investment: bool,
+) -> Result<Vec<FfiAllocationBucket>, FfiError> {
+    let core_preset: SalaryPreset = preset.into();
+    let inputs: Vec<BucketInput> = if core_preset == SalaryPreset::Custom {
+        custom_buckets.into_iter().map(Into::into).collect()
+    } else {
+        preset_buckets(core_preset, cascade_ef_to_investment)
+    };
+    Ok(allocate_salary_hamilton(total_income_minor, &inputs)?
+        .into_iter()
+        .map(Into::into)
+        .collect())
 }
 
 impl FinanceEngine {

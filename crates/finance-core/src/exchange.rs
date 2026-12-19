@@ -4,8 +4,9 @@ use crate::crypto::{
 };
 use crate::domain::{
     BusinessCapture, CaptureState, CompanyReference, CoreError, CoreResult, JournalEntry,
-    PosCashCount, ReportingSnapshot, StockOpnameItem, WorkspaceMode,
+    PosCashCount, RecurringReminder, ReportingSnapshot, StockOpnameItem, WorkspaceMode,
 };
+use crate::personal_finance::{CategoryBucketMapping, MonthlyRecap, SalaryPlan, SyncState};
 use crate::storage::MobileStore;
 use chrono::Utc;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
@@ -18,6 +19,7 @@ use zip::{ZipArchive, ZipWriter};
 
 pub const FPLUS_MAGIC: &[u8; 6] = b"FPLUS1";
 pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION_V2: u32 = 2;
 pub const MAX_COMPRESSED_BYTES: usize = 100 * 1024 * 1024;
 pub const MAX_EXPANDED_BYTES: u64 = 250 * 1024 * 1024;
 pub const MAX_ZIP_ENTRIES: usize = 1000;
@@ -29,8 +31,27 @@ pub enum PackageKind {
     Reference,
     Capture,
     PersonalLedger,
+    PersonalFinanceSync,
     Ack,
     Snapshot,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalFinanceSyncBundle {
+    pub salary_plan: Option<SalaryPlan>,
+    pub category_maps: Vec<CategoryBucketMapping>,
+    pub recurring_bills: Vec<RecurringReminder>,
+    pub recap_snapshot: Option<MonthlyRecap>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersonalSyncSummary {
+    pub package_id: String,
+    pub salary_plan_updated: bool,
+    pub category_maps_applied: usize,
+    pub bills_applied: usize,
+    pub duplicate_skipped: usize,
+    pub conflicts: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +162,7 @@ pub struct PackageDraft {
     pub reference: Option<CompanyReference>,
     pub snapshot: Option<ReportingSnapshot>,
     pub acks: Option<Vec<AckItem>>,
+    pub personal_finance: Option<PersonalFinanceSyncBundle>,
 }
 
 #[derive(Clone, Debug)]
@@ -151,6 +173,7 @@ pub struct UnpackedPackage {
     pub reference: Option<CompanyReference>,
     pub snapshot: Option<ReportingSnapshot>,
     pub acks: Vec<AckItem>,
+    pub personal_finance: Option<PersonalFinanceSyncBundle>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +218,12 @@ pub fn build_signed_fplus_package(draft: &PackageDraft, passphrase: &str) -> Cor
     if let Some(ref acks) = draft.acks {
         files.insert("ack.json".into(), serde_json::to_vec_pretty(acks)?);
     }
+    if let Some(ref pf) = draft.personal_finance {
+        files.insert(
+            "personal_finance.json".into(),
+            serde_json::to_vec_pretty(pf)?,
+        );
+    }
 
     let mut file_hashes = BTreeMap::new();
     let mut file_sizes = BTreeMap::new();
@@ -203,8 +232,14 @@ pub fn build_signed_fplus_package(draft: &PackageDraft, passphrase: &str) -> Cor
         file_sizes.insert(name.clone(), u64::try_from(content.len()).unwrap_or(0));
     }
 
+    let schema_version =
+        if draft.personal_finance.is_some() || draft.kind == PackageKind::PersonalFinanceSync {
+            SCHEMA_VERSION_V2
+        } else {
+            SCHEMA_VERSION
+        };
     let mut manifest = PackageManifest {
-        schema_version: SCHEMA_VERSION,
+        schema_version,
         package_id: Uuid::new_v4().to_string(),
         kind: draft.kind,
         workspace_id: draft.workspace_id.clone(),
@@ -325,7 +360,7 @@ pub fn inspect_and_verify_fplus(
         .get("manifest.json")
         .ok_or_else(|| CoreError::Exchange("manifest.json tidak ditemukan".into()))?;
     let manifest: PackageManifest = serde_json::from_slice(manifest_raw)?;
-    if manifest.schema_version != SCHEMA_VERSION {
+    if manifest.schema_version != SCHEMA_VERSION && manifest.schema_version != SCHEMA_VERSION_V2 {
         return Err(CoreError::Exchange(format!(
             "Versi skema .fplus tidak didukung: {}",
             manifest.schema_version
@@ -398,6 +433,10 @@ pub fn inspect_and_verify_fplus(
         .map(|b| serde_json::from_slice::<Vec<AckItem>>(b))
         .transpose()?
         .unwrap_or_default();
+    let personal_finance = entry_bytes
+        .get("personal_finance.json")
+        .map(|b| serde_json::from_slice::<PersonalFinanceSyncBundle>(b))
+        .transpose()?;
 
     Ok(UnpackedPackage {
         manifest,
@@ -406,6 +445,7 @@ pub fn inspect_and_verify_fplus(
         reference,
         snapshot,
         acks,
+        personal_finance,
     })
 }
 
@@ -519,6 +559,7 @@ pub fn export_business_captures_fplus(
             reference: None,
             snapshot: None,
             acks: None,
+            personal_finance: None,
         },
         passphrase,
     )?;
@@ -593,9 +634,241 @@ pub fn export_personal_ledger_fplus(
             reference: None,
             snapshot: None,
             acks: None,
+            personal_finance: None,
         },
         passphrase,
     )
+}
+
+pub fn export_personal_sync_v2_fplus(
+    store: &MobileStore,
+    workspace_id: &str,
+    passphrase: &str,
+    anchor_date: &str,
+) -> CoreResult<Vec<u8>> {
+    let ws = store.get_workspace(workspace_id)?;
+    if ws.mode != WorkspaceMode::Personal {
+        return Err(CoreError::WorkspaceMismatch(
+            "Sinkronisasi pribadi .fplus v2 hanya untuk workspace Pribadi".into(),
+        ));
+    }
+    let (device_id, secret_hex, _) = store.device_identity()?;
+    let salary_plan = store.get_salary_plan(workspace_id)?;
+    let category_maps = store.list_category_buckets(workspace_id)?;
+    let recurring_bills = store.list_recurring_reminders(workspace_id)?;
+    let recap_snapshot = Some(store.get_monthly_recap(workspace_id, anchor_date, 6)?);
+    let bundle = PersonalFinanceSyncBundle {
+        salary_plan,
+        category_maps,
+        recurring_bills,
+        recap_snapshot,
+    };
+    build_signed_fplus_package(
+        &PackageDraft {
+            kind: PackageKind::PersonalFinanceSync,
+            workspace_id: workspace_id.into(),
+            entity_id: None,
+            device_id,
+            signing_secret_hex: secret_hex,
+            events: Vec::new(),
+            evidence_blobs: BTreeMap::new(),
+            reference: None,
+            snapshot: None,
+            acks: None,
+            personal_finance: Some(bundle),
+        },
+        passphrase,
+    )
+}
+
+pub fn import_personal_sync_v2_fplus(
+    store: &mut MobileStore,
+    workspace_id: &str,
+    envelope: &[u8],
+    passphrase: &str,
+) -> CoreResult<PersonalSyncSummary> {
+    let ws = store.get_workspace(workspace_id)?;
+    if ws.mode != WorkspaceMode::Personal {
+        return Err(CoreError::WorkspaceMismatch(
+            "Impor sinkronisasi pribadi .fplus v2 hanya untuk workspace Pribadi".into(),
+        ));
+    }
+    let unpacked = inspect_and_verify_fplus(envelope, passphrase, None)?;
+    let Some(bundle) = unpacked.personal_finance else {
+        return Err(CoreError::Exchange(
+            "Paket .fplus tidak memuat personal_finance.json".into(),
+        ));
+    };
+
+    let mut salary_plan_updated = false;
+    let mut category_maps_applied = 0usize;
+    let mut bills_applied = 0usize;
+    let mut duplicate_skipped = 0usize;
+    let mut conflicts = 0usize;
+
+    if let Some(plan) = bundle.salary_plan {
+        let payload_hash = sha256_hex(&serde_json::to_vec(&plan)?);
+        let prev: Option<(i64, String)> = store
+            .db
+            .query_row(
+                "SELECT updated_at_epoch_ms, payload_hash FROM personal_sync_record WHERE workspace_id=?1 AND entity_kind='salary_plan' AND record_id='active'",
+                [workspace_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        match prev {
+            Some((prev_ts, prev_hash))
+                if prev_hash == payload_hash && prev_ts >= plan.updated_at_epoch_ms =>
+            {
+                duplicate_skipped += 1;
+            }
+            Some((prev_ts, prev_hash))
+                if prev_ts == plan.updated_at_epoch_ms && prev_hash != payload_hash =>
+            {
+                conflicts += 1;
+                store.db.execute(
+                    "UPDATE personal_sync_record SET sync_state='conflict' WHERE workspace_id=?1 AND entity_kind='salary_plan' AND record_id='active'",
+                    [workspace_id],
+                )?;
+            }
+            Some((prev_ts, _)) if prev_ts > plan.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+            }
+            _ => {
+                let inputs: Vec<crate::personal_finance::BucketInput> = plan
+                    .buckets
+                    .iter()
+                    .map(|b| {
+                        crate::personal_finance::BucketInput::new(
+                            b.bucket_type,
+                            b.label.clone(),
+                            b.percent,
+                        )
+                    })
+                    .collect();
+                store.save_salary_plan(
+                    workspace_id,
+                    plan.net_income_minor,
+                    plan.side_income_minor,
+                    plan.preset,
+                    &inputs,
+                    plan.payday_day,
+                    plan.ef_multiplier_months,
+                    plan.auto_cascade_ef,
+                    plan.updated_at_epoch_ms,
+                )?;
+                store.db.execute(
+                    "UPDATE salary_plan SET sync_state=?2 WHERE workspace_id=?1",
+                    params![workspace_id, SyncState::Synced.as_str()],
+                )?;
+                store.db.execute(
+                    "INSERT INTO personal_sync_record(workspace_id,entity_kind,record_id,revision,updated_at_epoch_ms,payload_hash,sync_state)
+                     VALUES (?1,'salary_plan','active',1,?2,?3,'synced')
+                     ON CONFLICT(workspace_id,entity_kind,record_id) DO UPDATE SET
+                       revision=revision+1, updated_at_epoch_ms=excluded.updated_at_epoch_ms, payload_hash=excluded.payload_hash, sync_state='synced'",
+                    params![workspace_id, plan.updated_at_epoch_ms, payload_hash],
+                )?;
+                salary_plan_updated = true;
+            }
+        }
+    }
+
+    for m in bundle.category_maps {
+        if m.updated_at_epoch_ms == 0 {
+            continue;
+        }
+        let payload_hash = sha256_hex(&serde_json::to_vec(&m)?);
+        let prev: Option<(i64, String)> = store
+            .db
+            .query_row(
+                "SELECT updated_at_epoch_ms, payload_hash FROM personal_sync_record WHERE workspace_id=?1 AND entity_kind='category_map' AND record_id=?2",
+                params![workspace_id, m.account_code],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        match prev {
+            Some((ts, h)) if h == payload_hash && ts >= m.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+            }
+            Some((ts, h)) if ts == m.updated_at_epoch_ms && h != payload_hash => {
+                conflicts += 1;
+            }
+            Some((ts, _)) if ts > m.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+            }
+            _ => {
+                store.set_category_bucket(
+                    workspace_id,
+                    &m.account_code,
+                    m.bucket_type,
+                    m.updated_at_epoch_ms,
+                )?;
+                store.db.execute(
+                    "INSERT INTO personal_sync_record(workspace_id,entity_kind,record_id,revision,updated_at_epoch_ms,payload_hash,sync_state)
+                     VALUES (?1,'category_map',?2,1,?3,?4,'synced')
+                     ON CONFLICT(workspace_id,entity_kind,record_id) DO UPDATE SET
+                       revision=revision+1, updated_at_epoch_ms=excluded.updated_at_epoch_ms, payload_hash=excluded.payload_hash, sync_state='synced'",
+                    params![workspace_id, m.account_code, m.updated_at_epoch_ms, payload_hash],
+                )?;
+                category_maps_applied += 1;
+            }
+        }
+    }
+
+    for bill in bundle.recurring_bills {
+        let payload_hash = sha256_hex(&serde_json::to_vec(&bill)?);
+        let prev_hash: Option<String> = store
+            .db
+            .query_row(
+                "SELECT payload_hash FROM personal_sync_record WHERE workspace_id=?1 AND entity_kind='recurring_bill' AND record_id=?2",
+                params![workspace_id, bill.id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if prev_hash.as_deref() == Some(payload_hash.as_str()) {
+            duplicate_skipped += 1;
+            continue;
+        }
+        let kind_json = serde_json::to_string(&bill.kind)?;
+        store.db.execute(
+            "INSERT INTO recurring_reminder(id,workspace_id,title,kind,amount_minor,wallet_code,category_code,next_due_date,cadence_days,active)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+             ON CONFLICT(id) DO UPDATE SET
+               title=excluded.title, kind=excluded.kind, amount_minor=excluded.amount_minor,
+               wallet_code=excluded.wallet_code, category_code=excluded.category_code,
+               next_due_date=excluded.next_due_date, cadence_days=excluded.cadence_days, active=excluded.active",
+            params![
+                bill.id,
+                workspace_id,
+                bill.title,
+                kind_json,
+                bill.amount_minor,
+                bill.wallet_code,
+                bill.category_code,
+                bill.next_due_date,
+                bill.cadence_days,
+                i64::from(bill.active)
+            ],
+        )?;
+        let now_ms = Utc::now().timestamp_millis();
+        store.db.execute(
+            "INSERT INTO personal_sync_record(workspace_id,entity_kind,record_id,revision,updated_at_epoch_ms,payload_hash,sync_state)
+             VALUES (?1,'recurring_bill',?2,1,?3,?4,'synced')
+             ON CONFLICT(workspace_id,entity_kind,record_id) DO UPDATE SET
+               revision=revision+1, updated_at_epoch_ms=excluded.updated_at_epoch_ms, payload_hash=excluded.payload_hash, sync_state='synced'",
+            params![workspace_id, bill.id, now_ms, payload_hash],
+        )?;
+        bills_applied += 1;
+    }
+
+    Ok(PersonalSyncSummary {
+        package_id: unpacked.manifest.package_id,
+        salary_plan_updated,
+        category_maps_applied,
+        bills_applied,
+        duplicate_skipped,
+        conflicts,
+    })
 }
 
 pub fn import_fplus_into_mobile(

@@ -400,6 +400,7 @@ fn t09_t10_t11_encryption_backup_csv_safety_and_malformed_fplus() {
             reference: None,
             snapshot: None,
             acks: None,
+            personal_finance: None,
         },
         "transfer-123",
     )
@@ -459,6 +460,7 @@ fn t07_device_signing_secret_wrapped_at_rest_and_migrated() {
             reference: None,
             snapshot: None,
             acks: None,
+            personal_finance: None,
         },
         "wrap-pass-123",
     )

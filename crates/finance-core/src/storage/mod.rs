@@ -1,6 +1,7 @@
 mod backup;
 mod business_repo;
 mod ledger_repo;
+mod personal_repo;
 mod schema;
 
 pub use schema::default_reference_accounts;

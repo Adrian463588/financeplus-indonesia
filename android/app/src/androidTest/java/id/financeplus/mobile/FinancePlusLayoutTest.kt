@@ -34,7 +34,20 @@ import id.financeplus.mobile.core.platform.UserPreferences
 import id.financeplus.mobile.ui.BudgetAndGoalsScreen
 import id.financeplus.mobile.ui.ReportsScreen
 import id.financeplus.mobile.ui.SettingsScreen
+import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
+import id.financeplus.mobile.bridge.uniffi.FfiBucketPacingItem
+import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
+import id.financeplus.mobile.bridge.uniffi.FfiBurnRateStatus
+import id.financeplus.mobile.bridge.uniffi.FfiDailySpendPoint
+import id.financeplus.mobile.bridge.uniffi.FfiEmergencyFundStatus
+import id.financeplus.mobile.bridge.uniffi.FfiLivingCostSummary
+import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
+import id.financeplus.mobile.bridge.uniffi.FfiMonthlyTrendPoint
+import id.financeplus.mobile.bridge.uniffi.FfiPaydayCycle
+import id.financeplus.mobile.bridge.uniffi.FfiPersonalAnalytics
+import id.financeplus.mobile.bridge.uniffi.FfiRecurringBillView
+import id.financeplus.mobile.bridge.uniffi.FfiShareSlice
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import org.junit.Rule
@@ -155,5 +168,53 @@ class FinancePlusLayoutTest {
         composeRule.onNodeWithText("Makan & Minum").performClick()
         composeRule.onNodeWithText("Atur Anggaran Bulan Ini").assertIsDisplayed()
         composeRule.onNode(hasText("1.500.000", substring = true) and hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun reportsRendersDonutDailyGanttAndRecapWithPrivacyMask() {
+        val cycle = FfiPaydayCycle("2026-12", "2026-12-01", "2026-12-31", 1u, 31, 10, 22)
+        val analytics = FfiPersonalAnalytics(
+            workspaceId = "w1",
+            cycle = cycle,
+            plan = null,
+            summary = FfiLivingCostSummary(
+                10_000_000, 6_000_000, 5_000_000, 1_000_000, 2_000_000, 2_000_000,
+                1_200_000, 1_150_000, 0, 2_350_000, 2_000_000, 2_000_000,
+                193_548, 165_909, 12_141, FfiBurnRateStatus.OVERSPENDING, 7_650_000, 7_650,
+            ),
+            emergencyFund = FfiEmergencyFundStatus(5_000_000, false, 6u, 30_000_000, 6_000_000, 24_000_000, 2_000, 12, 12, false, false),
+            paydaySplitExecuted = true,
+            dailySeries = listOf(FfiDailySpendPoint("2026-12-02", 2, 250_000, 193_548, 2)),
+            categorySlices = listOf(FfiShareSlice("6100", "Makan & Minum", 1_200_000, 5_106, 1_200)),
+            bucketSlices = listOf(FfiShareSlice("needs", "Kebutuhan Hidup", 1_200_000, 5_106, 1_200)),
+            bucketPacing = listOf(FfiBucketPacingItem(FfiBucketType.WANTS, "Keinginan", 1_000_000, 1_150_000, 11_500, 150_000, true)),
+            recurringBills = listOf(FfiRecurringBillView("b1", "Internet", 350_000, "1100", "6120", "2026-12-10", 8, 10, FfiBillStatus.UPCOMING)),
+        )
+        val recap = FfiMonthlyRecap(
+            "w1", "Pribadi", "IDR", cycle, 10_000_000, 1_200_000, 1_150_000, 2_350_000,
+            235_000, "2026-12-02", 250_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000,
+            7_650_000, 7_650, listOf(FfiMonthlyTrendPoint("2026-12", 10_000_000, 2_350_000, 4_000_000)),
+        )
+        composeRule.setContent {
+            FinancePlusTheme(themeMode = ThemeMode.DARK) {
+                ReportsScreen(
+                    state = FinanceUiState(personalAnalytics = analytics, monthlyRecap = recap),
+                    onSelectPeriod = {},
+                    onExportPdf = {},
+                    onExportReportCsv = {},
+                    onExportLedgerCsv = {},
+                    onExportFplus = {},
+                )
+            }
+        }
+        val list = composeRule.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("Distribusi Pengeluaran"))
+        composeRule.onNodeWithText("Alokasi").performClick()
+        list.performScrollToNode(hasText("Pengeluaran Harian"))
+        composeRule.onNodeWithText("Pengeluaran Harian").assertIsDisplayed()
+        list.performScrollToNode(hasText("Timeline Pacing & Tagihan"))
+        composeRule.onNodeWithText("Lebih Rp 150.000", substring = true).assertIsDisplayed()
+        list.performScrollToNode(hasText("Rekapan Bulanan & Tren 6 Bulan"))
+        composeRule.onNodeWithText("Rekapan Bulanan & Tren 6 Bulan").assertIsDisplayed()
     }
 }
