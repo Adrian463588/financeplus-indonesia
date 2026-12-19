@@ -6,3 +6,4 @@ pub mod personal_finance;
 pub mod receipt_ai;
 pub mod reporting;
 pub mod storage;
+pub mod wealth_enrichment;

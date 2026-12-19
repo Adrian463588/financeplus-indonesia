@@ -9,6 +9,9 @@ use crate::domain::{
 use crate::personal_finance::{CategoryBucketMapping, MonthlyRecap, SalaryPlan, SyncState};
 use crate::receipt_ai::{MerchantCorrectionRule, ReceiptLineItemRecord, ReceiptRecord};
 use crate::storage::MobileStore;
+use crate::wealth_enrichment::{
+    DebtAccount, EnvelopeConfig, FxRateSnapshot, InvestmentHolding, NestedCategoryMeta,
+};
 use chrono::Utc;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -22,6 +25,7 @@ pub const FPLUS_MAGIC: &[u8; 6] = b"FPLUS1";
 pub const SCHEMA_VERSION: u32 = 1;
 pub const SCHEMA_VERSION_V2: u32 = 2;
 pub const SCHEMA_VERSION_V3: u32 = 3;
+pub const SCHEMA_VERSION_V4: u32 = 4;
 pub const MAX_COMPRESSED_BYTES: usize = 100 * 1024 * 1024;
 pub const MAX_EXPANDED_BYTES: u64 = 250 * 1024 * 1024;
 pub const MAX_ZIP_ENTRIES: usize = 1000;
@@ -50,6 +54,16 @@ pub struct PersonalFinanceSyncBundle {
     pub receipt_line_items: Vec<ReceiptLineItemRecord>,
     #[serde(default)]
     pub correction_rules: Vec<MerchantCorrectionRule>,
+    #[serde(default)]
+    pub envelope_configs: Vec<EnvelopeConfig>,
+    #[serde(default)]
+    pub debts: Vec<DebtAccount>,
+    #[serde(default)]
+    pub holdings: Vec<InvestmentHolding>,
+    #[serde(default)]
+    pub fx_rates: Vec<FxRateSnapshot>,
+    #[serde(default)]
+    pub nested_categories: Vec<NestedCategoryMeta>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +76,8 @@ pub struct PersonalSyncSummary {
     pub receipts_applied: usize,
     #[serde(default)]
     pub rules_applied: usize,
+    #[serde(default)]
+    pub enrichment_records_applied: usize,
     pub duplicate_skipped: usize,
     pub conflicts: usize,
 }
@@ -245,7 +261,14 @@ pub fn build_signed_fplus_package(draft: &PackageDraft, passphrase: &str) -> Cor
     }
 
     let schema_version = if let Some(ref pf) = draft.personal_finance {
-        if !pf.receipts.is_empty()
+        if !pf.envelope_configs.is_empty()
+            || !pf.debts.is_empty()
+            || !pf.holdings.is_empty()
+            || !pf.fx_rates.is_empty()
+            || !pf.nested_categories.is_empty()
+        {
+            SCHEMA_VERSION_V4
+        } else if !pf.receipts.is_empty()
             || !pf.receipt_line_items.is_empty()
             || !pf.correction_rules.is_empty()
         {
@@ -383,6 +406,7 @@ pub fn inspect_and_verify_fplus(
     if manifest.schema_version != SCHEMA_VERSION
         && manifest.schema_version != SCHEMA_VERSION_V2
         && manifest.schema_version != SCHEMA_VERSION_V3
+        && manifest.schema_version != SCHEMA_VERSION_V4
     {
         return Err(CoreError::Exchange(format!(
             "Versi skema .fplus tidak didukung: {}",
@@ -688,6 +712,11 @@ pub fn export_personal_sync_v2_fplus(
         receipts: Vec::new(),
         receipt_line_items: Vec::new(),
         correction_rules: Vec::new(),
+        envelope_configs: Vec::new(),
+        debts: Vec::new(),
+        holdings: Vec::new(),
+        fx_rates: Vec::new(),
+        nested_categories: Vec::new(),
     };
     build_signed_fplus_package(
         &PackageDraft {
@@ -738,6 +767,71 @@ pub fn export_personal_sync_v3_fplus(
         receipts,
         receipt_line_items,
         correction_rules,
+        envelope_configs: Vec::new(),
+        debts: Vec::new(),
+        holdings: Vec::new(),
+        fx_rates: Vec::new(),
+        nested_categories: Vec::new(),
+    };
+    build_signed_fplus_package(
+        &PackageDraft {
+            kind: PackageKind::PersonalFinanceSync,
+            workspace_id: workspace_id.into(),
+            entity_id: None,
+            device_id,
+            signing_secret_hex: secret_hex,
+            events: Vec::new(),
+            evidence_blobs: BTreeMap::new(),
+            reference: None,
+            snapshot: None,
+            acks: None,
+            personal_finance: Some(bundle),
+        },
+        passphrase,
+    )
+}
+
+pub fn export_personal_sync_v4_fplus(
+    store: &MobileStore,
+    workspace_id: &str,
+    passphrase: &str,
+    anchor_date: &str,
+) -> CoreResult<Vec<u8>> {
+    let ws = store.get_workspace(workspace_id)?;
+    if ws.mode != WorkspaceMode::Personal {
+        return Err(CoreError::WorkspaceMismatch(
+            "Sinkronisasi pribadi .fplus v4 hanya untuk workspace Pribadi".into(),
+        ));
+    }
+    let (device_id, secret_hex, _) = store.device_identity()?;
+    let salary_plan = store.get_salary_plan(workspace_id)?;
+    let category_maps = store.list_category_buckets(workspace_id)?;
+    let recurring_bills = store.list_recurring_reminders(workspace_id)?;
+    let recap_snapshot = Some(store.get_monthly_recap(workspace_id, anchor_date, 6)?);
+    let receipts = store.list_receipts(workspace_id, None, None)?;
+    let mut receipt_line_items = Vec::new();
+    for r in &receipts {
+        receipt_line_items.extend(store.list_receipt_line_items(workspace_id, &r.id)?);
+    }
+    let correction_rules = store.list_merchant_rules(workspace_id)?;
+    let envelope_configs = store.list_envelope_configs(workspace_id)?;
+    let debts = store.list_debts(workspace_id)?;
+    let holdings = store.list_holdings(workspace_id)?;
+    let fx_rates = store.list_fx_rates(workspace_id)?;
+    let nested_categories = store.list_nested_categories(workspace_id)?;
+    let bundle = PersonalFinanceSyncBundle {
+        salary_plan,
+        category_maps,
+        recurring_bills,
+        recap_snapshot,
+        receipts,
+        receipt_line_items,
+        correction_rules,
+        envelope_configs,
+        debts,
+        holdings,
+        fx_rates,
+        nested_categories,
     };
     build_signed_fplus_package(
         &PackageDraft {
@@ -1067,6 +1161,76 @@ pub fn import_personal_sync_v2_fplus(
         rules_applied += 1;
     }
 
+    let mut enrichment_records_applied = 0_usize;
+    for env_cfg in bundle.envelope_configs {
+        if store
+            .upsert_envelope_config(
+                workspace_id,
+                &env_cfg.category_code,
+                env_cfg.rollover_policy,
+                env_cfg.reserve_locked,
+                env_cfg.fixed_reserve_minor,
+            )
+            .is_ok()
+        {
+            enrichment_records_applied += 1;
+        }
+    }
+    for debt in bundle.debts {
+        if store
+            .upsert_debt(
+                workspace_id,
+                Some(&debt.id),
+                &debt.name,
+                debt.is_receivable,
+                debt.principal_minor,
+                debt.annual_rate_bps,
+                debt.min_payment_minor,
+                debt.due_day,
+            )
+            .is_ok()
+        {
+            enrichment_records_applied += 1;
+        }
+    }
+    for h in bundle.holdings {
+        if store
+            .upsert_holding(
+                workspace_id,
+                Some(&h.id),
+                &h.asset_class,
+                &h.label,
+                h.value_minor,
+                h.target_weight_bps,
+                h.gold_weight_mg,
+            )
+            .is_ok()
+        {
+            enrichment_records_applied += 1;
+        }
+    }
+    for fx in bundle.fx_rates {
+        if store
+            .upsert_fx_rate(
+                workspace_id,
+                &fx.currency_code,
+                fx.rate_to_idr_micro,
+                &fx.as_of_date,
+            )
+            .is_ok()
+        {
+            enrichment_records_applied += 1;
+        }
+    }
+    for nc in bundle.nested_categories {
+        if store
+            .set_nested_category_parent(workspace_id, &nc.account_code, &nc.parent_code)
+            .is_ok()
+        {
+            enrichment_records_applied += 1;
+        }
+    }
+
     Ok(PersonalSyncSummary {
         package_id: unpacked.manifest.package_id,
         salary_plan_updated,
@@ -1074,6 +1238,7 @@ pub fn import_personal_sync_v2_fplus(
         bills_applied,
         receipts_applied,
         rules_applied,
+        enrichment_records_applied,
         duplicate_skipped,
         conflicts,
     })
