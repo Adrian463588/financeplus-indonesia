@@ -46,6 +46,7 @@ import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.BrandPalette
 import id.financeplus.mobile.core.designsystem.ThemeMode
+import id.financeplus.mobile.core.platform.AiProcessingMode
 import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.core.platform.fallbackWorkspaceName
 import id.financeplus.mobile.core.platform.workspaceModeLabel
@@ -63,8 +64,17 @@ fun SettingsScreen(
     onExportBackup: (String) -> Unit,
     onRestoreBackup: (String) -> Unit,
     onDeleteWorkspace: (String) -> Unit,
+    onSetAiMode: (AiProcessingMode) -> Unit = {},
+    onTogglePiiRedaction: (Boolean) -> Unit = {},
+    onSetRetentionDays: (Int) -> Unit = {},
+    onSaveCloudConfig: (endpoint: String, apiKey: String) -> Unit = { _, _ -> },
+    onClearCloudKey: () -> Unit = {},
+    onRunRetentionCleanup: () -> Unit = {},
+    onDeleteMerchantRule: (String) -> Unit = {},
 ) {
     var backupPass by remember { mutableStateOf("") }
+    var endpointInput by remember(state.prefs.cloudEndpointUrl) { mutableStateOf(state.prefs.cloudEndpointUrl) }
+    var byokInput by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<KnownWorkspace?>(null) }
 
     Column(
@@ -226,6 +236,109 @@ fun SettingsScreen(
                                 contentDescription = "Hapus ruang kerja ${ws.name}",
                                 tint = MaterialTheme.colorScheme.error,
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider()
+        Text("AI Struk & Privasi", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            FilterChip(
+                selected = state.prefs.aiProcessingMode == AiProcessingMode.ON_DEVICE_ONLY,
+                onClick = { onSetAiMode(AiProcessingMode.ON_DEVICE_ONLY) },
+                label = { Text("Offline Saja (Default)") },
+                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+            )
+            FilterChip(
+                selected = state.prefs.aiProcessingMode == AiProcessingMode.HYBRID_CLOUD_OPT_IN,
+                onClick = { onSetAiMode(AiProcessingMode.HYBRID_CLOUD_OPT_IN) },
+                label = { Text("Hybrid Opt-In") },
+                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Samarkan PII sebelum cloud", style = MaterialTheme.typography.bodyLarge)
+                Text("Menyamarkan no. HP, email, kartu, dan alamat rumah.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = state.prefs.piiRedactionEnabled, onCheckedChange = onTogglePiiRedaction)
+        }
+        if (state.prefs.aiProcessingMode == AiProcessingMode.HYBRID_CLOUD_OPT_IN) {
+            OutlinedTextField(
+                value = endpointInput,
+                onValueChange = { endpointInput = it },
+                label = { Text("Endpoint HTTPS Cloud Opsional (BYOK)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = byokInput,
+                onValueChange = { byokInput = it },
+                label = { Text(if (state.cloudByokConfigured) "Kunci tersimpan di Keystore (isi untuk ganti)" else "API Key (disimpan di Android Keystore)") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Button(
+                    onClick = {
+                        onSaveCloudConfig(endpointInput, byokInput)
+                        byokInput = ""
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Simpan Kunci") }
+                if (state.cloudByokConfigured) {
+                    OutlinedButton(
+                        onClick = onClearCloudKey,
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("Hapus") }
+                }
+            }
+        }
+        Text("Retensi foto struk penuh", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            listOf(30, 90, 365).forEach { days ->
+                FilterChip(
+                    selected = state.prefs.receiptRetentionDays == days,
+                    onClick = { onSetRetentionDays(days) },
+                    label = { Text("$days hari") },
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = onRunRetentionCleanup,
+            modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+        ) { Text("Bersihkan Lampiran Lama") }
+
+        if (state.merchantRules.isNotEmpty()) {
+            Text("Aturan Cerdas (${state.merchantRules.size})", style = MaterialTheme.typography.titleSmall)
+            state.merchantRules.forEach { rule ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(rule.merchantPattern.ifBlank { rule.itemKeyword }, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Pos ${rule.targetBucket.name} · Kode ${rule.targetCategoryCode} · Dipakai ${rule.hitCount}x",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { onDeleteMerchantRule(rule.id) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus aturan ${rule.merchantPattern}")
                         }
                     }
                 }

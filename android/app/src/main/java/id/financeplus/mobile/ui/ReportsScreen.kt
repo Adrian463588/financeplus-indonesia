@@ -15,7 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
+import id.financeplus.mobile.bridge.uniffi.FfiAiInsightCard
+import id.financeplus.mobile.bridge.uniffi.FfiAiInsightSeverity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +91,7 @@ fun ReportsScreen(
     var donutByBucket by rememberSaveable { mutableStateOf(false) }
     var selectedSliceKey by remember { mutableStateOf<String?>(null) }
     var selectedDay by remember { mutableStateOf<DailyBarData?>(null) }
+    var inspectingInsight by remember { mutableStateOf<FfiAiInsightCard?>(null) }
     val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
 
     LazyColumn(
@@ -340,9 +347,55 @@ fun ReportsScreen(
             }
         }
 
+        if (state.aiInsights.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    Text("Coach Keuangan (Data Pasti)", style = MaterialTheme.typography.titleMedium)
+                    state.aiInsights.forEach { card ->
+                        val bg = when (card.severity) {
+                            FfiAiInsightSeverity.GOOD -> semantic.incomeContainer
+                            FfiAiInsightSeverity.WARNING -> semantic.warningContainer
+                            FfiAiInsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = bg),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(card.title, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (hidden) "Buka mode nominal terlihat untuk melihat rincian angka." else card.summary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${card.primaryMetricLabel}: ${visibleIdr(card.primaryMetricMinor, hidden)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    TextButton(onClick = { inspectingInsight = card }) {
+                                        Text("Angka Pasti")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Text("Ekspor & Sinkronisasi (.fplus v2)", style = MaterialTheme.typography.titleMedium)
+                Text("Ekspor & Sinkronisasi (.fplus v3)", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Button(
                         onClick = onExportPdf,
@@ -369,14 +422,37 @@ fun ReportsScreen(
                     OutlinedButton(
                         onClick = onExportSyncV2,
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor Sync v2") }
+                    ) { Text("Ekspor Sync v3") }
                     OutlinedButton(
                         onClick = onImportSyncV2,
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Impor Sync v2") }
+                    ) { Text("Impor Sync v2/v3") }
                 }
             }
         }
+    }
+
+    inspectingInsight?.let { card ->
+        AlertDialog(
+            onDismissRequest = { inspectingInsight = null },
+            title = { Text(card.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    Text(
+                        "Seluruh angka dihitung deterministik dari SQLite lokal (tanpa kalkulasi LLM).",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        if (hidden) "Nominal disembunyikan." else card.factsJson,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { inspectingInsight = null }) { Text("Tutup") }
+            },
+        )
     }
 
     selectedDay?.let { day ->

@@ -85,6 +85,11 @@ fun upsertWorkspaceEntry(directory: List<KnownWorkspace>, entry: KnownWorkspace)
 fun removeWorkspaceEntry(directory: List<KnownWorkspace>, workspaceId: String): List<KnownWorkspace> =
     directory.filterNot { it.id == workspaceId }
 
+enum class AiProcessingMode {
+    ON_DEVICE_ONLY,
+    HYBRID_CLOUD_OPT_IN,
+}
+
 data class UserPreferences(
     val activeWorkspaceId: String = "",
     val activeWorkspaceMode: String = "personal",
@@ -95,6 +100,10 @@ data class UserPreferences(
     val useDynamicColor: Boolean = false,
     val biometricLockEnabled: Boolean = false,
     val hideBalances: Boolean = false,
+    val aiProcessingMode: AiProcessingMode = AiProcessingMode.ON_DEVICE_ONLY,
+    val piiRedactionEnabled: Boolean = true,
+    val receiptRetentionDays: Int = 90,
+    val cloudEndpointUrl: String = "",
 )
 
 class AppPreferencesRepository(private val context: Context) {
@@ -108,6 +117,10 @@ class AppPreferencesRepository(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         val HIDE_BALANCES = booleanPreferencesKey("hide_balances")
+        val AI_MODE = stringPreferencesKey("ai_processing_mode")
+        val PII_REDACTION = booleanPreferencesKey("pii_redaction_enabled")
+        val RETENTION_DAYS = stringPreferencesKey("receipt_retention_days")
+        val CLOUD_ENDPOINT = stringPreferencesKey("cloud_endpoint_url")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -129,6 +142,12 @@ class AppPreferencesRepository(private val context: Context) {
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
             hideBalances = prefs[Keys.HIDE_BALANCES] ?: false,
+            aiProcessingMode = runCatching {
+                AiProcessingMode.valueOf(prefs[Keys.AI_MODE] ?: AiProcessingMode.ON_DEVICE_ONLY.name)
+            }.getOrDefault(AiProcessingMode.ON_DEVICE_ONLY),
+            piiRedactionEnabled = prefs[Keys.PII_REDACTION] ?: true,
+            receiptRetentionDays = prefs[Keys.RETENTION_DAYS]?.toIntOrNull()?.coerceIn(30, 3650) ?: 90,
+            cloudEndpointUrl = prefs[Keys.CLOUD_ENDPOINT] ?: "",
         )
     }
 
@@ -187,6 +206,22 @@ class AppPreferencesRepository(private val context: Context) {
 
     suspend fun setHideBalances(hidden: Boolean) {
         context.dataStore.edit { it[Keys.HIDE_BALANCES] = hidden }
+    }
+
+    suspend fun setAiProcessingMode(mode: AiProcessingMode) {
+        context.dataStore.edit { it[Keys.AI_MODE] = mode.name }
+    }
+
+    suspend fun setPiiRedactionEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PII_REDACTION] = enabled }
+    }
+
+    suspend fun setReceiptRetentionDays(days: Int) {
+        context.dataStore.edit { it[Keys.RETENTION_DAYS] = days.coerceIn(30, 3650).toString() }
+    }
+
+    suspend fun setCloudEndpointUrl(url: String) {
+        context.dataStore.edit { it[Keys.CLOUD_ENDPOINT] = url.trim() }
     }
 
     suspend fun clearAll() {
