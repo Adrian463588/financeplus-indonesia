@@ -90,9 +90,10 @@ fun BudgetAndGoalsScreen(
     var editingBudgetCategory by remember { mutableStateOf<String?>(null) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
+    var showAllBudgets by remember { mutableStateOf(false) }
 
     val expenseCategories = state.accounts.filter { it.kind == FfiAccountKind.EXPENSE }
-    val liabilities = state.accounts.filter { it.kind == FfiAccountKind.LIABILITY }
+    val activeLiabilities = state.accounts.filter { it.kind == FfiAccountKind.LIABILITY && it.balanceMinor != 0L }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -128,14 +129,14 @@ fun BudgetAndGoalsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (plan == null) "Rencana Gaji & Dana Darurat" else "Split ${salaryPresetLabel(plan.preset)}",
+                            text = if (plan == null) "Rencana Alokasi Gaji" else "${salaryPresetLabel(plan.preset)} · Gaji ${visibleIdr(plan.totalIncomeMinor, state.prefs.hideBalances)}",
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             text = if (plan == null) {
-                                "Atur gaji bersih, siklus gajian, dan target Dana Darurat."
+                                "Atur gaji bersih dan siklus bulanan."
                             } else {
-                                "Gajian tgl ${plan.paydayDay} · Target ${ef?.multiplierMonths ?: plan.efMultiplierMonths} bln · ${visibleIdr(plan.totalIncomeMinor, state.prefs.hideBalances)}"
+                                "Gajian tgl ${plan.paydayDay} · Target dana darurat ${ef?.multiplierMonths ?: plan.efMultiplierMonths} bln"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -181,7 +182,8 @@ fun BudgetAndGoalsScreen(
                 )
             }
         } else {
-            items(state.budgets, key = { it.id }) { b ->
+            val visibleBudgets = if (showAllBudgets) state.budgets else state.budgets.take(3)
+            items(visibleBudgets, key = { it.id }) { b ->
                 val ratio = if (b.limitMinor > 0) b.spentMinor.toDouble() / b.limitMinor else 0.0
                 val remaining = b.limitMinor - b.spentMinor
                 Card(
@@ -237,6 +239,14 @@ fun BudgetAndGoalsScreen(
                     }
                 }
             }
+            if (state.budgets.size > 3) {
+                item {
+                    TextButton(
+                        onClick = { showAllBudgets = !showAllBudgets },
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text(if (showAllBudgets) "Tampilkan Ringkas" else "Lihat Semua (${state.budgets.size})") }
+                }
+            }
         }
 
         item {
@@ -246,10 +256,22 @@ fun BudgetAndGoalsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Target Tabungan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(
-                    onClick = { showGoalDialog = true },
-                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                ) { Text("Tambah") }
+                if (state.goals.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showGoalDialog = true },
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text("+ Buat Target") }
+                }
+            }
+        }
+        if (state.goals.isEmpty()) {
+            item {
+                AppEmptyState(
+                    title = "Belum ada target tabungan",
+                    description = "Buat target untuk melacak progres tabungan secara bertahap.",
+                    actionLabel = "+ Buat Target",
+                    onAction = { showGoalDialog = true },
+                )
             }
         }
         items(state.goals, key = { it.id }) { g ->
@@ -269,9 +291,37 @@ fun BudgetAndGoalsScreen(
         }
 
         item {
-            Text("Utang & Kartu Kredit", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Utang & Tagihan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(
+                    onClick = { showReminderDialog = true },
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("+ Tagihan") }
+            }
         }
-        items(liabilities, key = { it.id }) { liab ->
+        if (activeLiabilities.isEmpty() && state.debts.isEmpty() && state.reminders.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Text(
+                        "Tidak ada utang aktif",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(AppSpacing.screen),
+                    )
+                }
+            }
+        }
+        items(activeLiabilities, key = { it.id }) { liab ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -290,25 +340,35 @@ fun BudgetAndGoalsScreen(
                 )
             }
         }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+        items(state.debts, key = { it.id }) { debt ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Pengingat Tagihan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    TextButton(
-                        onClick = { showReminderDialog = true },
-                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Buat") }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (debt.isReceivable) "${debt.name} (Piutang)" else debt.name,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            "Bunga ${id.financeplus.mobile.core.designsystem.bpsPercentLabel(debt.annualRateBps)}/thn · Min ${visibleIdr(debt.minPaymentMinor, state.prefs.hideBalances)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        visibleIdr(debt.principalMinor, state.prefs.hideBalances),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    )
                 }
-                Text(
-                    "Pengingat hanya menampilkan jadwal jatuh tempo; transaksi tetap memerlukan konfirmasi manual.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
         val billViews = state.personalAnalytics?.recurringBills.orEmpty()

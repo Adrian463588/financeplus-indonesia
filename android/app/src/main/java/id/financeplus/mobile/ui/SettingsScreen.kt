@@ -28,6 +28,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -185,7 +188,7 @@ fun SettingsScreen(
         Button(
             onClick = onNewWorkspace,
             modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-        ) { Text("Tambah Ruang Kerja Baru") }
+        ) { Text("+ Tambah Ruang Kerja") }
 
         val savedOthers = remember(state.prefs.workspaceDirectory, state.prefs.knownWorkspaces, activeWorkspace?.id) {
             val base = state.prefs.workspaceDirectory.ifEmpty {
@@ -243,20 +246,20 @@ fun SettingsScreen(
         }
 
         HorizontalDivider()
-        Text("AI Struk & Privasi", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-            FilterChip(
-                selected = state.prefs.aiProcessingMode == AiProcessingMode.ON_DEVICE_ONLY,
-                onClick = { onSetAiMode(AiProcessingMode.ON_DEVICE_ONLY) },
-                label = { Text("Offline Saja (Default)") },
-                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-            )
-            FilterChip(
-                selected = state.prefs.aiProcessingMode == AiProcessingMode.HYBRID_CLOUD_OPT_IN,
-                onClick = { onSetAiMode(AiProcessingMode.HYBRID_CLOUD_OPT_IN) },
-                label = { Text("Hybrid Opt-In") },
-                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-            )
+        Text("AI & Privasi", style = MaterialTheme.typography.titleMedium)
+        val aiModes = listOf(
+            AiProcessingMode.ON_DEVICE_ONLY to "Offline Saja",
+            AiProcessingMode.HYBRID_CLOUD_OPT_IN to "Hybrid Opt-In",
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            aiModes.forEachIndexed { idx, (mode, label) ->
+                SegmentedButton(
+                    selected = state.prefs.aiProcessingMode == mode,
+                    onClick = { onSetAiMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = aiModes.size),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text(label, maxLines = 1) }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -264,7 +267,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Samarkan PII sebelum cloud", style = MaterialTheme.typography.bodyLarge)
+                Text("Samarkan PII", style = MaterialTheme.typography.bodyLarge)
                 Text("Menyamarkan no. HP, email, kartu, dan alamat rumah.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = state.prefs.piiRedactionEnabled, onCheckedChange = onTogglePiiRedaction)
@@ -359,11 +362,18 @@ fun SettingsScreen(
             Button(
                 onClick = { onExportBackup(backupPass) },
                 enabled = backupPass.length >= 6 && !state.isBusy,
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.outline,
+                ),
                 modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Buat Cadangan") }
             OutlinedButton(
                 onClick = { onRestoreBackup(backupPass) },
                 enabled = backupPass.length >= 6 && !state.isBusy,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    disabledContentColor = MaterialTheme.colorScheme.outline,
+                ),
                 modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
             ) { Text("Pulihkan") }
         }

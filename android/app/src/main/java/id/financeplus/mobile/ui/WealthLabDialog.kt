@@ -1,12 +1,12 @@
 package id.financeplus.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,13 +18,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,21 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiRolloverPolicy
 import id.financeplus.mobile.core.designsystem.AppSpacing
-import id.financeplus.mobile.core.designsystem.CashflowRunwayChart
 import id.financeplus.mobile.core.designsystem.CurrencyAmountField
-import id.financeplus.mobile.core.designsystem.FanBandData
 import id.financeplus.mobile.core.designsystem.FinanceChartCard
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
-import id.financeplus.mobile.core.designsystem.MonteCarloFanChart
 import id.financeplus.mobile.core.designsystem.ParetoBarData
 import id.financeplus.mobile.core.designsystem.ParetoComboChart
-import id.financeplus.mobile.core.designsystem.RunwayPointData
 import id.financeplus.mobile.core.designsystem.bpsPercentLabel
-import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,8 +63,8 @@ fun WealthLabSheet(
     onDeleteDebt: (id: String) -> Unit,
     onSaveHolding: (assetClass: String, label: String, valueMinor: Long, targetWeightBps: Long, goldWeightMg: Long) -> Unit,
     onDeleteHolding: (id: String) -> Unit,
-    onExportQif: () -> Unit,
-    onToggleOppCost: (Boolean) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onExportQif: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onToggleOppCost: (Boolean) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalFinanceSemanticColors.current
@@ -81,6 +78,7 @@ fun WealthLabSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
@@ -91,9 +89,9 @@ fun WealthLabSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Lab Kekayaan & Pareto", style = MaterialTheme.typography.titleLarge)
+                    Text("Lab Kekayaan", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Analisis 80/20, Amplop, Utang & Proyeksi Offline",
+                        "Analisis 80/20, Aset, Amplop & Utang",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -103,17 +101,15 @@ fun WealthLabSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-            ) {
-                listOf("Pareto 80/20", "Amplop & Utang", "Proyeksi & Aset").forEachIndexed { idx, label ->
-                    FilterChip(
+            val tabs = listOf("Analisis 80/20", "Aset & Utang")
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                tabs.forEachIndexed { idx, label ->
+                    SegmentedButton(
                         selected = tab == idx,
                         onClick = { tab = idx },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
                         modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                        label = { Text(label) },
-                    )
+                    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
 
@@ -121,11 +117,11 @@ fun WealthLabSheet(
                 0 -> {
                     val pareto = state.paretoAnalysis
                     FinanceChartCard(
-                        title = "Pareto Pengeluaran 80/20",
+                        title = "Pengeluaran 80/20",
                         subtitle = if (pareto == null || pareto.totalMinor <= 0L) {
                             "Belum ada pengeluaran konsumsi bulan ini."
                         } else {
-                            "${pareto.vitalFewCount} dari ${pareto.totalCategories} kategori (${bpsPercentLabel(pareto.pcrBps)}) = ${bpsPercentLabel(pareto.vitalFewShareBps)} pengeluaran"
+                            "${pareto.vitalFewCount} dari ${pareto.totalCategories} kategori = ${bpsPercentLabel(pareto.vitalFewShareBps)} pengeluaran"
                         },
                     ) {
                         val bars = pareto?.entries?.map {
@@ -146,45 +142,74 @@ fun WealthLabSheet(
                                     modifier = Modifier.padding(AppSpacing.md),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text("Simulasi Hemat Vital Few", style = MaterialTheme.typography.titleSmall)
+                                    Text("Simulasi Hemat 15%", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "Pangkas 15%: ${visibleIdr(pareto.trim15MonthlySavingMinor, hidden)}/bln · Pangkas 20%: ${visibleIdr(pareto.trim20MonthlySavingMinor, hidden)}/bln",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        "Potensi hemat: ${visibleIdr(pareto.trim15MonthlySavingMinor, hidden)}/bln",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     )
                                 }
                             }
                         }
                     }
+                }
 
+                else -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Pengingat Biaya Peluang", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Tampilkan estimasi 10 thn (7%) saat mencatat Keinginan ≥ Rp 100.000.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = state.prefs.showOpportunityCostNudges,
-                            onCheckedChange = onToggleOppCost,
-                        )
+                        Text("Portofolio Aset", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { showAddHolding = true }) { Text("+ Tambah Aset") }
                     }
-                }
+                    if (state.holdings.isEmpty()) {
+                        Text(
+                            "Belum ada aset investasi yang dicatat.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        state.holdings.forEach { h ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(h.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            "${visibleIdr(h.valueMinor, hidden)}${if (h.goldWeightMg > 0L) " · ${h.goldWeightMg / 1000.0}g emas" else ""}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteHolding(h.id) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus aset")
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                1 -> {
-                    Text("Kebijakan Roll-Over Amplop", style = MaterialTheme.typography.titleMedium)
+                    Text("Kebijakan Amplop", style = MaterialTheme.typography.titleMedium)
                     if (state.budgets.isEmpty()) {
                         Text(
-                            "Atur anggaran kategori di tab Anggaran untuk mengaktifkan kebijakan roll-over & kunci cadangan.",
+                            "Atur anggaran kategori di tab Anggaran untuk mengelola kebijakan sisa dana.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    val policies = listOf(
+                        FfiRolloverPolicy.RESET to "Reset",
+                        FfiRolloverPolicy.CARRY_POSITIVE to "Carry+",
+                        FfiRolloverPolicy.CARRY_SIGNED to "Carry±",
+                        FfiRolloverPolicy.SWEEP_TO_WEALTH to "Sweep",
+                    )
                     state.budgets.forEach { b ->
                         val cfg = state.envelopeConfigs.firstOrNull { it.categoryCode == b.categoryCode }
                         val currentPolicy = cfg?.rolloverPolicy ?: FfiRolloverPolicy.RESET
@@ -195,16 +220,26 @@ fun WealthLabSheet(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         ) {
                             Column(
-                                modifier = Modifier.padding(AppSpacing.md),
-                                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(b.categoryName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                    Text(if (locked) "Terkunci" else "Bebas", style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        b.categoryName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (locked) "Terkunci" else "Bebas",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     Switch(
                                         checked = locked,
                                         onCheckedChange = {
@@ -212,21 +247,22 @@ fun WealthLabSheet(
                                         },
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    listOf(
-                                        FfiRolloverPolicy.RESET to "Reset",
-                                        FfiRolloverPolicy.CARRY_POSITIVE to "Carry +",
-                                        FfiRolloverPolicy.CARRY_SIGNED to "Carry ±",
-                                        FfiRolloverPolicy.SWEEP_TO_WEALTH to "Sweep",
-                                    ).forEach { (p, lbl) ->
-                                        FilterChip(
+                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                    policies.forEachIndexed { idx, (p, lbl) ->
+                                        SegmentedButton(
                                             selected = currentPolicy == p,
                                             onClick = { onSaveEnvelope(b.categoryCode, p, locked, if (locked) b.limitMinor else 0L) },
-                                            label = { Text(lbl) },
-                                        )
+                                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = policies.size),
+                                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                                        ) {
+                                            Text(
+                                                lbl,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -238,143 +274,76 @@ fun WealthLabSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Utang & Piutang", style = MaterialTheme.typography.titleMedium)
+                        Text("Utang", style = MaterialTheme.typography.titleMedium)
                         TextButton(onClick = { showAddDebt = true }) { Text("+ Tambah") }
                     }
-                    state.debtComparison?.let { cmp ->
-                        if (cmp.avalanche.monthsToPayoff > 0u || cmp.snowball.monthsToPayoff > 0u) {
+                    val activeDebtsCount = state.debts.count { !it.isReceivable }
+                    if (activeDebtsCount >= 2) {
+                        state.debtComparison?.let { cmp ->
+                            if (cmp.avalanche.monthsToPayoff > 0u || cmp.snowball.monthsToPayoff > 0u) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                ) {
+                                    Column(modifier = Modifier.padding(AppSpacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Avalanche vs Snowball", style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            "Avalanche: ${cmp.avalanche.monthsToPayoff} bln · Bunga ${visibleIdr(cmp.avalanche.totalInterestMinor, hidden)}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                        Text(
+                                            "Snowball: ${cmp.snowball.monthsToPayoff} bln · Bunga ${visibleIdr(cmp.snowball.totalInterestMinor, hidden)}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                        if (cmp.interestSavedAvalancheMinor > 0L) {
+                                            Text(
+                                                "Hemat bunga Avalanche: ${visibleIdr(cmp.interestSavedAvalancheMinor, hidden)}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = semantic.income,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (state.debts.isEmpty()) {
+                        Text(
+                            "Tidak ada utang aktif.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        state.debts.forEach { d ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             ) {
-                                Column(modifier = Modifier.padding(AppSpacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Avalanche vs Snowball (+Rp 500.000/bln)", style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        "Avalanche: ${cmp.avalanche.monthsToPayoff} bln · Bunga ${visibleIdr(cmp.avalanche.totalInterestMinor, hidden)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    Text(
-                                        "Snowball: ${cmp.snowball.monthsToPayoff} bln · Bunga ${visibleIdr(cmp.snowball.totalInterestMinor, hidden)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    Text(
-                                        "Hemat bunga Avalanche: ${visibleIdr(cmp.interestSavedAvalancheMinor, hidden)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = semantic.income,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            if (d.isReceivable) "${d.name} (Piutang)" else d.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                        )
+                                        Text(
+                                            "${visibleIdr(d.principalMinor, hidden)} · Bunga ${bpsPercentLabel(d.annualRateBps)}/thn",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteDebt(d.id) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus utang")
+                                    }
                                 }
                             }
                         }
                     }
-                    state.debts.forEach { d ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "${d.name} (${if (d.isReceivable) "Piutang" else "Utang"})",
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                    Text(
-                                        "${visibleIdr(d.principalMinor, hidden)} · Bunga ${bpsPercentLabel(d.annualRateBps)}/thn · Min ${visibleIdr(d.minPaymentMinor, hidden)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteDebt(d.id) }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus utang")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    state.cashflowForecast90d?.let { fc ->
-                        FinanceChartCard(
-                            title = "Runway Arus Kas 90 Hari",
-                            subtitle = if (fc.firstCrunchDate != null) {
-                                "Waspada likuiditas rendah mulai ${fc.firstCrunchDate}"
-                            } else {
-                                "Aman 90 hari · Saldo terendah ${visibleIdr(fc.lowestBalanceMinor, hidden)}"
-                            },
-                        ) {
-                            CashflowRunwayChart(
-                                points = fc.days.map { RunwayPointData(it.dayIndex.toInt(), it.balanceMinor, it.isCrunch) },
-                                minBufferMinor = fc.minBufferMinor,
-                            )
-                        }
-                    }
-
-                    state.monteCarlo?.let { mc ->
-                        FinanceChartCard(
-                            title = "Proyeksi Monte Carlo (1.000 Run)",
-                            subtitle = "Peluang capai target ${mc.months} bln: ${bpsPercentLabel(mc.goalProbabilityBps)}",
-                        ) {
-                            MonteCarloFanChart(
-                                bands = mc.bands.map { FanBandData(it.month.toInt(), it.p10Minor, it.p50Minor, it.p90Minor) },
-                            )
-                            Text(
-                                "P10 ${visibleIdr(mc.p10FinalMinor, hidden)} · P50 ${visibleIdr(mc.p50FinalMinor, hidden)} · P90 ${visibleIdr(mc.p90FinalMinor, hidden)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Portofolio Investasi & Emas", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { showAddHolding = true }) { Text("+ Aset") }
-                    }
-                    state.rebalanceReport?.items?.forEach { item ->
-                        Text(
-                            "${item.assetClass}: aktual ${bpsPercentLabel(item.actualWeightBps)} vs target ${bpsPercentLabel(item.targetWeightBps)}${if (item.needsRebalance) " · Perlu rebalance" else ""}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (item.needsRebalance) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    state.holdings.forEach { h ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${h.label} (${h.assetClass})", style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        "${visibleIdr(h.valueMinor, hidden)} · Target ${bpsPercentLabel(h.targetWeightBps)}${if (h.goldWeightMg > 0L) " · ${h.goldWeightMg / 1000.0}g emas" else ""}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteHolding(h.id) }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus aset")
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onExportQif,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor QIF (Desktop MMEX / MyExpenses)") }
                 }
             }
 
