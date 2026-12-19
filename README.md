@@ -20,26 +20,26 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.6.0-215C46?style=flat-square" alt="Versi v0.6.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Android%208%2B-18794E?style=flat-square" alt="Platform Windows dan Android" />
-  <img src="https://img.shields.io/badge/architecture-Offline--First%20%C2%B7%20Rust%20%2B%20Compose-506059?style=flat-square" alt="Offline-First Rust dan Compose" />
+  <img src="https://img.shields.io/badge/version-v1.0.0-1B5E43?style=flat-square" alt="Versi v1.0.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Android%208%2B-166534?style=flat-square" alt="Platform Windows dan Android" />
+  <img src="https://img.shields.io/badge/architecture-Offline--First%20%C2%B7%20Rust%20%2B%20Compose-475569?style=flat-square" alt="Offline-First Rust dan Compose" />
 </p>
 
 ---
 
 ## Unduh dan Pasang
 
-Rilis terbaru **`v0.6.0`** menambahkan **Lab Kekayaan & Pareto 80/20** (*Vital Few* + simulasi pangkas 15%/20%), kebijakan **Roll-Over Amplop & Cadangan Terkunci**, **Pengingat Biaya Peluang** (`7% / 10 thn`), komparator **Utang Avalanche vs Snowball**, **Portofolio Investasi & Emas Fisik** (*rebalancing drift*), **Runway Arus Kas 90 Hari** & **Monte Carlo 1.000 run**, **Voice Quick-Entry (`id-ID`)**, **2 Widget Layar Utama Android**, **Ekspor/Impor QIF**, migrasi **SQLite `v3 → v4`**, **`.fplus` v4** (kompatibel mundur `v1–v3`), serta **Web Financial Expense Studio** (`web/`).
+Rilis terbaru **`v1.0.0`** menghadirkan redesign UI/UX menyeluruh yang tenang dan mudah dipindai, kepatuhan kontras **WCAG 2.2 AA** (`#1B5E43` / `#166534` / `#64748B` / `#475569`), perbaikan grafik **Tren 6 Bulan** (`Jul–Des`) & **Pareto 80/20** (batang bernomor `1–5` + legenda vertikal), perbaikan overlap **Kebijakan Amplop**, konsolidasi ekspor ke satu sheet **`Ekspor Laporan & Cadangan`**, serta penghapusan jargon teknis di seluruh layar Android.
 
-Pilih berkas sesuai perangkat Anda dari halaman [Rilis v0.6.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.6.0) atau unduh langsung melalui tautan berikut:
+Pilih berkas sesuai perangkat Anda dari halaman [Rilis v1.0.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v1.0.0) atau unduh langsung melalui tautan berikut:
 
 | Perangkat | Berkas Unduhan | Ukuran | Cara Menggunakan |
 |---|---|---|---|
-| **Windows 10/11 (64-bit)**<br />*NSIS Installer `.exe`* | [FinancePlus-Indonesia-0.6.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.6.0/FinancePlus-Indonesia-0.6.0-Setup-x64.exe) | `15.5 MiB` | **Disarankan.** Jalankan `.exe` installer NSIS, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
-| **Windows 10/11 (64-bit)**<br />*Bundel Portabel `.zip` (`financeplus.exe`)* | [FinancePlus-Indonesia-0.6.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.6.0/FinancePlus-Indonesia-0.6.0-Windows-x64.zip) | `17.3 MiB` | Ekstrak seluruh folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa instalasi (sudah termasuk model OCR & templat). |
-| **Android 8.0+ (Release)**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.6.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.6.0/FinancePlus-Mobile-0.6.0-Android.apk) | `47.5 MiB` | **Disarankan untuk penggunaan harian.** Unduh, izinkan instalasi dari sumber tepercaya, lalu pasang **FinancePlus Mobile**. |
-| **Android 8.0+ (Debug)**<br />*(`arm64-v8a` / `x86_64`, QA/Uji)* | [FinancePlus-Mobile-0.6.0-Android-Debug.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.6.0/FinancePlus-Mobile-0.6.0-Android-Debug.apk) | `54.4 MiB` | Build **Debug** khusus pengujian/ADB langsung (dilengkapi debug symbol untuk inspeksi Logcat & UIAutomator). |
-| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.6.0/SHA256SUMS.txt) | — | Pastikan integritas unduhan lewat `certutil -hashfile <berkas> SHA256` (Windows) atau `sha256sum -c SHA256SUMS.txt`. |
+| **Windows 10/11 (64-bit)**<br />*NSIS Installer `.exe`* | [FinancePlus-Indonesia-1.0.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Indonesia-1.0.0-Setup-x64.exe) | `15.5 MiB` | **Disarankan.** Jalankan `.exe` installer NSIS, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
+| **Windows 10/11 (64-bit)**<br />*Bundel Portabel `.zip` (`financeplus.exe`)* | [FinancePlus-Indonesia-1.0.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Indonesia-1.0.0-Windows-x64.zip) | `17.3 MiB` | Ekstrak seluruh folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa instalasi (sudah termasuk model OCR & templat). |
+| **Android 8.0+ (Release)**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-1.0.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Mobile-1.0.0-Android.apk) | `47.5 MiB` | **Disarankan untuk penggunaan harian.** Unduh, izinkan instalasi dari sumber tepercaya, lalu pasang **FinancePlus Mobile**. |
+| **Android 8.0+ (Debug)**<br />*(`arm64-v8a` / `x86_64`, QA/Uji)* | [FinancePlus-Mobile-1.0.0-Android-Debug.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Mobile-1.0.0-Android-Debug.apk) | `54.4 MiB` | Build **Debug** khusus pengujian/ADB langsung (dilengkapi debug symbol untuk inspeksi Logcat & UIAutomator). |
+| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/SHA256SUMS.txt) | — | Pastikan integritas unduhan lewat `certutil -hashfile <berkas> SHA256` (Windows) atau `sha256sum -c SHA256SUMS.txt`. |
 
 > [!NOTE]
 > Berkas `.exe` dan `.apk` memakai penandatanganan lokal untuk pratinjau rilis terbuka, bukan sertifikat komersial berbayar. Saat Windows SmartScreen atau Android Play Protect meminta konfirmasi pertama kali, pilih jalankan/pasang bila checksum cocok dengan `SHA256SUMS.txt` atau bangun langsung dari kode sumber di repo ini.
@@ -51,7 +51,7 @@ Pilih berkas sesuai perangkat Anda dari halaman [Rilis v0.6.0](https://github.co
 - **Pembukuan Berpasangan Offline-First:** Transfer antar-dompet, tabungan **Dana Darurat**, maupun **Investasi** tidak pernah menggandakan biaya hidup bulanan.
 - **Alokasi Gaji Hamilton & Dana Darurat:** Preset `80/20`, `50/30/20`, `50/20/20/10`, `70/20/10`, dan `Kustom` dengan pembulatan *largest remainder* tepat 0 selisih.
 - **AI Scan Struk Indonesia (Offline-First):** Mendukung Gojek, JakLingko, MRT Jakarta, GoFood, ShopeeFood, Dining PB1, dan Hypermart (split `Kebutuhan` vs `Keinginan` otomatis), deteksi duplikat, penyamaran PII, serta BYOK Keystore opsional.
-- **Lab Kekayaan & Pareto 80/20 (`v0.6.0`):** Grafik kombo Pareto 80/20, roll-over amplop (`Reset`, `Carry +`, `Carry ±`, `Sweep`), kunci cadangan tetap, pengingat biaya peluang (`7%/10 thn`), komparator Avalanche vs Snowball, proyeksi kas 90 hari, Monte Carlo 1.000 run, rebalancing portofolio & emas fisik, **Voice Quick-Entry (`id-ID`)**, **2 Widget Layar Utama**, dan ekspor/impor **QIF**.
+- **Lab Kekayaan (`v1.0.0`):** Diringkas menjadi 2 tab fokus (**Analisis 80/20** dengan batang bernomor `1–5` + legenda vertikal & simulasi hemat 15%, serta **Aset & Utang** untuk portofolio emas/investasi, kebijakan amplop `Reset | Carry+ | Carry± | Sweep`, dan daftar utang dengan komparator Avalanche vs Snowball otomatis saat utang aktif `≥ 2`). Proyeksi 90 hari & Monte Carlo tetap tersedia di `finance-core` dan Web Studio.
 - **Mode Perusahaan / Cabang:** Pencatatan biaya cabang, hitung kasir POS harian, stok opname, dan sinkronisasi **`.fplus` v4** (kompatibel mundur `v1–v3`) ke desktop Windows.
 
 ---
@@ -69,13 +69,13 @@ Pilih berkas sesuai perangkat Anda dari halaman [Rilis v0.6.0](https://github.co
    - Jika memakai Windows dan Android bersamaan, gunakan kontainer terenkripsi **`.fplus` v4** (kompatibel mundur `v1–v3`) di menu **Pengaturan / Laporan / Sinkron** untuk memindahkan catatan cabang, alokasi gaji, metadata struk, amplop, utang, hingga aset investasi via kabel, flashdisk, atau Bluetooth.
 
 <details>
-<summary>Checklist kode checksum SHA-256 rilis v0.6.0</summary>
+<summary>Checklist kode checksum SHA-256 rilis v1.0.0</summary>
 
 ```text
-d67a8662f8bd5cbbd5cfd52cca31758ff537a67def799bb113ad7fa203358c96  FinancePlus-Indonesia-0.6.0-Setup-x64.exe
-d961e3f7c0531802830bd94bf57300477d474ac5c8de3387568c7cc0302e9a23  FinancePlus-Indonesia-0.6.0-Windows-x64.zip
-814fd57cb59a09a3356c79d6e8771542d396f842a8b24a59a3ca89714c741fcf  FinancePlus-Mobile-0.6.0-Android.apk
-78b7a6280484ea5f4c8330a300003c2282321c338e2e0f84186a36045de52305  FinancePlus-Mobile-0.6.0-Android-Debug.apk
+07d9dc29ca95423bc988ce3b773653eb8e930ee623b02872e7ae3ac22b690032  FinancePlus-Indonesia-1.0.0-Setup-x64.exe
+36e71024c20fe2f1fd3db6ff346bc35f46c26706ead45ec5b9cbd8997511ae3d  FinancePlus-Indonesia-1.0.0-Windows-x64.zip
+fee348256fa55106e8d37e9499016490318821f40e9d349531b2aa747a5e9c8a  FinancePlus-Mobile-1.0.0-Android.apk
+ec97110e0a6ca1061769a9813364bded436c869a488555ff9d5492089d6edae0  FinancePlus-Mobile-1.0.0-Android-Debug.apk
 ```
 
 </details>
@@ -124,8 +124,8 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
     </td>
     <td width="25%" align="center">
       <strong>2. Beranda Pribadi</strong><br />
-      <img src="docs/screenshots/mobile/02_personal_beranda.png" alt="Beranda pribadi saldo, aman dibelanjakan, dan dana darurat" width="220" /><br />
-      <sub>Pantau saldo, <em>Aman Dibelanjakan Hari Ini</em>, indeks <em>burn rate</em>, dan progres Dana Darurat.</sub>
+      <img src="docs/screenshots/mobile/02_personal_beranda.png" alt="Beranda pribadi saldo, arus kas, sisa anggaran harian, dan transaksi terbaru" width="220" /><br />
+      <sub>Pantau saldo, <strong>Sisa Anggaran Harian</strong>, pemasukan/pengeluaran, dan 3 transaksi terbaru.</sub>
     </td>
     <td width="25%" align="center">
       <strong>3. Catat &amp; Scan Struk</strong><br />
@@ -141,13 +141,13 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
   <tr>
     <td width="25%" align="center">
       <strong>5. Anggaran &amp; Tagihan</strong><br />
-      <img src="docs/screenshots/mobile/05_personal_anggaran.png" alt="Anggaran bulanan, rencana split gaji, dan status tagihan rutin" width="220" /><br />
-      <sub>Ringkasan split gaji, edit cepat anggaran kategori, serta status tagihan rutin (<em>Catat Bayar</em>).</sub>
+      <img src="docs/screenshots/mobile/05_personal_anggaran.png" alt="Anggaran bulanan, target tabungan, dan utang aktif" width="220" /><br />
+      <sub>Ringkasan alokasi gaji, edit anggaran bulanan, target tabungan, dan daftar utang &amp; tagihan aktif.</sub>
     </td>
     <td width="25%" align="center">
-      <strong>6. Laporan &amp; Donut</strong><br />
-      <img src="docs/screenshots/mobile/06_personal_laporan.png" alt="Laporan keuangan dan donut chart kategori atau alokasi" width="220" /><br />
-      <sub>Lihat arus bersih, rincian akun, dan <em>Donut Chart</em> interaktif (<strong>Kategori</strong> vs <strong>Alokasi</strong>).</sub>
+      <strong>6. Laporan Keuangan</strong><br />
+      <img src="docs/screenshots/mobile/06_personal_laporan.png" alt="Laporan arus bersih, rasio tabungan, dan rincian kategori atau akun" width="220" /><br />
+      <sub>Lihat arus bersih, <strong>Rasio Tabungan</strong> konsisten, dan filter rincian <strong>Kategori</strong> vs <strong>Akun</strong>.</sub>
     </td>
     <td width="25%" align="center">
       <strong>7. Dompet &amp; Rekening</strong><br />
@@ -163,40 +163,40 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
   <tr>
     <td width="25%" align="center">
       <strong>13. Rencana Alokasi Gaji</strong><br />
-      <img src="docs/screenshots/mobile/13_salary_setup.png" alt="Wizard rencana alokasi gaji dengan simulasi Hamilton" width="220" /><br />
-      <sub>Pilih preset (80/20, 50/30/20, 50/20/20/10, 70/20/10, Kustom), tanggal gajian, dan simulasi Hamilton.</sub>
+      <img src="docs/screenshots/mobile/13_salary_setup.png" alt="Wizard rencana alokasi gaji dan pratinjau distribusi" width="220" /><br />
+      <sub>Pilih preset (80/20, 50/30/20, 50/20/20/10, 70/20/10, Kustom), tanggal gajian, dan pratinjau distribusi otomatis.</sub>
     </td>
     <td width="25%" align="center">
       <strong>14. Grafik Harian &amp; Gantt</strong><br />
-      <img src="docs/screenshots/mobile/14_personal_charts_timeline.png" alt="Grafik pengeluaran harian dan timeline Gantt tagihan" width="220" /><br />
-      <sub>Pantau batas pengeluaran harian (garis putus) serta <em>Timeline Pacing &amp; Tagihan</em> dengan penanda hari ini.</sub>
+      <img src="docs/screenshots/mobile/14_personal_charts_timeline.png" alt="Grafik pengeluaran harian dan timeline pacing anggaran" width="220" /><br />
+      <sub>Pantau batas pengeluaran harian (garis putus) serta <em>Timeline Pacing &amp; Tagihan</em> (tanpa bar statis 100%).</sub>
     </td>
     <td width="25%" align="center">
-      <strong>15. Rekapan &amp; Sinkron v4</strong><br />
-      <img src="docs/screenshots/mobile/15_personal_recap_trend.png" alt="Rekapan bulanan, Coach Keuangan, ekspor sync v4, dan tombol Lab Kekayaan" width="220" /><br />
-      <sub>Tren 6 bulan, Coach Keuangan (data pasti), sinkronisasi <code>.fplus</code> v4, dan akses ke <strong>Lab Kekayaan &amp; Pareto 80/20</strong>.</sub>
+      <strong>15. Tren, 80/20 &amp; Ekspor</strong><br />
+      <img src="docs/screenshots/mobile/15_personal_recap_trend.png" alt="Rekapan bulanan tren 6 bulan, ringkasan 80/20, Lab Kekayaan, dan sheet ekspor" width="220" /><br />
+      <sub>Tren 6 bulan (<code>Jul–Des</code>), <strong>Ringkasan 80/20</strong>, akses <strong>Lab Kekayaan</strong>, dan satu tombol <strong>Ekspor Laporan &amp; Cadangan</strong>.</sub>
     </td>
     <td width="25%" align="center">
-      <strong>16. AI Struk &amp; Privasi</strong><br />
-      <img src="docs/screenshots/mobile/16_ai_settings_privacy.png" alt="Pengaturan AI offline-only, penyamaran PII, dan retensi struk" width="220" /><br />
-      <sub>Mode <em>Offline Saja (Default)</em>, penyamaran PII, retensi foto 30/90/365 hari, kunci BYOK Keystore, dan aturan cerdas.</sub>
+      <strong>16. AI &amp; Privasi (v1.0.0)</strong><br />
+      <img src="docs/screenshots/mobile/16_ai_settings_privacy.png" alt="Pengaturan AI offline-only, penyamaran PII, retensi struk, dan cadangan terenkripsi" width="220" /><br />
+      <sub>Segmented <em>Offline Saja | Hybrid Opt-In</em>, penyamaran PII, retensi foto 30/90/365 hari, dan tombol cadangan kontras WCAG 2.2 AA.</sub>
     </td>
   </tr>
   <tr>
     <td width="25%" align="center">
-      <strong>17. Pareto 80/20 (Baru v0.6.0)</strong><br />
-      <img src="docs/screenshots/mobile/17_pareto_80_20.png" alt="Grafik kombo Pareto 80/20 dan simulasi hemat Vital Few" width="220" /><br />
-      <sub>Identifikasi <em>Vital Few</em>, garis batas 80%, simulasi pangkas 15%/20%, dan toggle pengingat biaya peluang.</sub>
+      <strong>17. Analisis 80/20 (v1.0.0)</strong><br />
+      <img src="docs/screenshots/mobile/17_pareto_80_20.png" alt="Grafik Pareto 80/20 batang bernomor dengan legenda vertikal" width="220" /><br />
+      <sub>Batang bernomor <code>1–5</code> + legenda vertikal bebas tabrakan label, garis batas 80%, dan simulasi hemat 15%.</sub>
     </td>
     <td width="25%" align="center">
-      <strong>18. Amplop &amp; Utang (Baru v0.6.0)</strong><br />
-      <img src="docs/screenshots/mobile/18_envelopes_debts.png" alt="Kebijakan roll-over amplop dan komparator utang Avalanche vs Snowball" width="220" /><br />
-      <sub>Atur roll-over (<code>Reset</code>, <code>Carry+</code>, <code>Carry±</code>, <code>Sweep</code>), kunci cadangan, dan bandingkan Avalanche vs Snowball.</sub>
+      <strong>18. Aset, Amplop &amp; Utang</strong><br />
+      <img src="docs/screenshots/mobile/18_envelopes_debts.png" alt="Portofolio aset, kebijakan roll-over amplop tanpa overlap, dan daftar utang" width="220" /><br />
+      <sub>Portofolio emas/aset, kebijakan amplop stacked (<code>Reset</code>, <code>Carry+</code>, <code>Carry±</code>, <code>Sweep</code>), dan daftar utang aktif.</sub>
     </td>
     <td width="25%" align="center">
-      <strong>19. Proyeksi &amp; Aset (Baru v0.6.0)</strong><br />
-      <img src="docs/screenshots/mobile/19_forecast_mc.png" alt="Runway arus kas 90 hari, pita Monte Carlo, portofolio emas dan ekspor QIF" width="220" /><br />
-      <sub>Runway kas 90 hari, pita Monte Carlo 1.000 run, rebalancing portofolio &amp; emas fisik, serta ekspor <code>QIF</code>.</sub>
+      <strong>19. Arsip Proyeksi (v0.6.0)</strong><br />
+      <img src="docs/screenshots/mobile/19_forecast_mc.png" alt="Arsip tampilan proyeksi 90 hari dan Monte Carlo v0.6.0" width="220" /><br />
+      <sub>Arsip visual <code>v0.6.0</code> (disederhanakan keluar dari UI mobile harian di <code>v1.0.0</code>; mesin tetap aktif di <code>finance-core</code> &amp; Web Studio).</sub>
     </td>
     <td width="25%" align="center">
       <strong>Widget Layar Utama</strong><br />
@@ -288,7 +288,7 @@ cargo test --workspace --locked
 cargo build --release --locked
 
 # 2. Paket Installer .exe (NSIS) & ZIP Portabel (memerlukan NSIS & model OCR di output/models/)
-./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 0.6.0
+./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 1.0.0
 
 # 3. Binding Rust -> Kotlin NDK & Aplikasi Android (Release + Debug APK)
 ./scripts/build-android-rust.ps1
@@ -300,7 +300,7 @@ Set-Location android
 
 - [Arsitektur Sistem](ARCHITECTURE.md) &middot; [Aturan Bisnis & Akuntansi](BUSINESS_RULES.md) &middot; [Model Data SQLite](DATA_MODEL.md)
 - [Model Ancaman & Kriptografi](SECURITY.md) &middot; [Panduan Desain UI](DESIGN.md) &middot; [Panduan Mobile](docs/MOBILE_USER_GUIDE.md)
-- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v0.6.0](specs/RELEASE-v0.6.0.md) &middot; [v0.5.0](specs/RELEASE-v0.5.0.md)
+- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v1.0.0](specs/RELEASE-v1.0.0.md) &middot; [v0.6.0](specs/RELEASE-v0.6.0.md) &middot; [v0.5.0](specs/RELEASE-v0.5.0.md)
 - [Audit 18 Referensi Clean-Room](docs/REFERENCE_ANALYSIS_LEDGER.md) &middot; [Protokol Pertukaran v1–v4](docs/EXCHANGE_PROTOCOL.md) &middot; [Golden Math Vectors](docs/golden-math-vectors.json) &middot; [Changelog](CHANGELOG.md)
 
 </details>
