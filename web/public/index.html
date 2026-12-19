@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Finance Plus — Web Financial Expense Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Finance Plus — Expense Studio</h1>
+      <span>Offline-first · Exact integer Rupiah parity · EXCHANGE_PROTOCOL v4</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Menu studio keuangan">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="w14">Pengeluaran &amp; Pareto</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="w15">Proyeksi, Utang &amp; Aset</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="w16">Portabilitas &amp; Laporan</button>
+    </nav>
+    <div class="top-actions">
+      <button id="btnPrivacy" type="button" aria-pressed="false">Sembunyikan Nominal</button>
+      <button id="btnTheme" type="button">Mode Gelap</button>
+    </div>
+  </header>
+
+  <main>
+    <p class="notice no-print">
+      <strong>Data Contoh Lokal:</strong> Workspace ini mulai dengan dataset sintetis untuk evaluasi offline. Impor paket <code>.json</code> (<code>EXCHANGE_PROTOCOL</code> v2/v3/v4), QIF, CSV, atau cadangan terenkripsi <code>.fpbackup</code> pada tab <strong>Portabilitas &amp; Laporan</strong>.
+    </p>
+
+    <section class="summary-strip" id="summaryStrip" aria-label="Ringkasan keuangan"></section>
+
+    <!-- W14: Expense Command Center & Pareto Studio -->
+    <section id="tab-w14" class="panel active" role="tabpanel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Analisis Pareto 80/20 (Vital Few)</h2>
+          <span class="muted" id="paretoSummary">Klik batang kategori untuk memfilter tabel transaksi.</span>
+        </div>
+        <div class="chart-box" id="paretoChart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Tabel Pengeluaran Multi-Akun &amp; Kategori Bersarang</h2>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="btnClearFilter" type="button" class="ghost">Reset Filter</button>
+            <button id="btnAddTx" type="button" class="primary">+ Catat Pengeluaran</button>
+          </div>
+        </div>
+        <div class="toolbar no-print">
+          <label class="field">Cari catatan / merchant
+            <input id="txSearch" type="search" placeholder="GoFood, Kopi, Listrik..." />
+          </label>
+          <label class="field">Akun
+            <select id="txAccountFilter"><option value="">Semua akun</option></select>
+          </label>
+          <label class="field">Bucket
+            <select id="txBucketFilter">
+              <option value="">Semua bucket</option>
+              <option value="needs">Kebutuhan</option>
+              <option value="wants">Keinginan</option>
+              <option value="giving">Donasi</option>
+              <option value="emergency_fund">Transfer Dana Darurat</option>
+              <option value="investment">Transfer Investasi</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Keterangan</th>
+                <th>Kategori (Induk → Sub)</th>
+                <th>Akun</th>
+                <th>Bucket</th>
+                <th class="num">Nominal</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Matriks Amplop, Roll-Over &amp; Cadangan Terkunci</h2>
+          <span class="muted">Atur kebijakan sisa anggaran bulan lalu (<code>RESET</code>, <code>CARRY_POSITIVE</code>, <code>CARRY_SIGNED</code>, <code>SWEEP_TO_WEALTH</code>).</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kategori</th>
+                <th class="num">Batas Dasar</th>
+                <th class="num">Sisa Bln Lalu</th>
+                <th>Kebijakan</th>
+                <th>Kunci Cadangan</th>
+                <th class="num">Batas Efektif</th>
+                <th class="num">Sweep Kekayaan</th>
+              </tr>
+            </thead>
+            <tbody id="envelopeTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- W15: Forecasting, Debt Payoff & Rebalancing Lab -->
+    <section id="tab-w15" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Proyeksi Arus Kas 90 Hari (Runway Likuid)</h2>
+          <span class="muted" id="runwaySummary"></span>
+        </div>
+        <div class="chart-box" id="runwayChart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Simulasi Kekayaan 10/20/30 Tahun &amp; Monte Carlo (P10 / P50 / P90)</h2>
+          <span class="muted" id="mcSummary">1.000 simulasi deterministik (seed 20261219).</span>
+        </div>
+        <div class="slider-grid no-print">
+          <label class="field">Setoran Investasi / Bln (<span id="lblContrib"></span>)
+            <input id="slContrib" type="range" min="500000" max="15000000" step="250000" value="2500000" />
+          </label>
+          <label class="field">Return Tahunan (<span id="lblReturn"></span>)
+            <input id="slReturn" type="range" min="2" max="14" step="1" value="7" />
+          </label>
+          <label class="field">Inflasi Tahunan (<span id="lblInflation"></span>)
+            <input id="slInflation" type="range" min="0" max="8" step="1" value="3" />
+          </label>
+          <label class="field">Pangkas Vital Few Pareto (<span id="lblTrim"></span>)
+            <input id="slTrim" type="range" min="0" max="30" step="5" value="15" />
+          </label>
+        </div>
+        <div class="summary-strip" id="fvCards" style="margin-bottom:14px"></div>
+        <div class="chart-box" id="mcChart"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Komparator Utang: Avalanche vs. Snowball</h2>
+            <label class="field no-print" style="min-width:160px">Ekstra Bayar / Bln
+              <input id="debtExtra" type="number" min="0" step="50000" value="500000" />
+            </label>
+          </div>
+          <div id="debtComparison"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Portofolio Investasi &amp; Rebalancing Drift</h2>
+            <span class="muted">Peringatan saat |drift| &gt; 5%</span>
+          </div>
+          <div id="rebalanceBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- W16: Data Portability, Encrypted Backup & Print Executive Report -->
+    <section id="tab-w16" class="panel" role="tabpanel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Import Wizard CSV / QIF (Anti-Duplikat)</h2>
+          </div>
+          <label class="field">Tempel teks QIF atau CSV (<code>tanggal,keterangan,nominal,kategori</code>)
+            <textarea id="importText" placeholder="!Type:Bank&#10;D2026-12-20&#10;T-45000&#10;MKopi Susu&#10;L6140&#10;^"></textarea>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button id="btnPreviewImport" type="button">Pratinjau &amp; Cek Duplikat</button>
+            <button id="btnApplyImport" type="button" class="primary">Impor ke Tabel</button>
+          </div>
+          <div id="importStatus"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Cadangan Terenkripsi <code>.fpbackup</code> (AES-256-GCM)</h2>
+          </div>
+          <p class="muted">Menggunakan WebCrypto <strong>PBKDF2-SHA256 (100.000 iterasi) + AES-256-GCM</strong> dengan salt/nonce acak dan verifikasi SHA-256.</p>
+          <label class="field">Kata sandi cadangan
+            <input id="backupPass" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" />
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button id="btnExportFpbackup" type="button" class="primary">Unduh .fpbackup</button>
+            <label class="btn" style="display:inline-flex;align-items:center">
+              Pulihkan .fpbackup
+              <input id="fileRestoreFpbackup" type="file" accept=".fpbackup,.json" class="sr-only" />
+            </label>
+          </div>
+          <div id="backupStatus"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Sinkronisasi <code>EXCHANGE_PROTOCOL</code> v4 &amp; Laporan Cetak Eksekutif</h2>
+        </div>
+        <p class="muted">Menerima bundel JSON skema <code>v2</code>, <code>v3</code>, maupun <code>v4</code> dari perangkat mobile/desktop Finance Plus.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button id="btnExportV4" type="button" class="primary">Ekspor JSON v4</button>
+          <label class="btn" style="display:inline-flex;align-items:center">
+            Impor JSON v2/v3/v4
+            <input id="fileImportV4" type="file" accept=".json" class="sr-only" />
+          </label>
+          <button id="btnPrintReport" type="button">Cetak Laporan Eksekutif PDF</button>
+        </div>
+        <div id="syncStatus"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
