@@ -270,6 +270,78 @@ CREATE TABLE IF NOT EXISTS audit_event (
 PRAGMA user_version = 1;
 "#;
 
+const SCHEMA_V2_TABLES: &str = r#"
+CREATE TABLE IF NOT EXISTS salary_plan (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    net_income_minor INTEGER NOT NULL CHECK(net_income_minor >= 0),
+    side_income_minor INTEGER NOT NULL DEFAULT 0 CHECK(side_income_minor >= 0),
+    preset TEXT NOT NULL CHECK(preset IN ('pareto_80_20','classic_50_30_20','wealth_builder_50_20_20_10','starter_70_20_10','custom')),
+    payday_day INTEGER NOT NULL DEFAULT 1 CHECK(payday_day BETWEEN 1 AND 31),
+    ef_multiplier_months INTEGER NOT NULL DEFAULT 6 CHECK(ef_multiplier_months BETWEEN 3 AND 24),
+    auto_cascade_ef INTEGER NOT NULL DEFAULT 0 CHECK(auto_cascade_ef IN (0,1)),
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    UNIQUE(workspace_id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS allocation_bucket (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES salary_plan(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    bucket_type TEXT NOT NULL CHECK(bucket_type IN ('needs','wants','emergency_fund','investment','giving')),
+    label TEXT NOT NULL,
+    percent INTEGER NOT NULL CHECK(percent BETWEEN 0 AND 100),
+    allocated_minor INTEGER NOT NULL CHECK(allocated_minor >= 0),
+    sort_order INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS category_bucket_map (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    account_code TEXT NOT NULL,
+    bucket_type TEXT NOT NULL CHECK(bucket_type IN ('needs','wants','emergency_fund','investment','giving')),
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    PRIMARY KEY (workspace_id, account_code)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS journal_bucket_meta (
+    journal_id TEXT PRIMARY KEY REFERENCES journal(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    bucket_type TEXT NOT NULL CHECK(bucket_type IN ('needs','wants','emergency_fund','investment','giving')),
+    cycle_year_month TEXT NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS recurring_bill_payment (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    reminder_id TEXT NOT NULL REFERENCES recurring_reminder(id) ON DELETE CASCADE,
+    cycle_label TEXT NOT NULL,
+    journal_id TEXT NOT NULL REFERENCES journal(id),
+    paid_at_epoch_ms INTEGER NOT NULL,
+    PRIMARY KEY (workspace_id, reminder_id, cycle_label)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS personal_sync_record (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    entity_kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    payload_hash TEXT NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    PRIMARY KEY (workspace_id, entity_kind, record_id)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_jbm_ws_cycle_bucket ON journal_bucket_meta(workspace_id, cycle_year_month, bucket_type);
+CREATE INDEX IF NOT EXISTS idx_alloc_bucket_plan ON allocation_bucket(plan_id, sort_order);
+
+PRAGMA user_version = 2;
+"#;
+
 pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
     db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch(
@@ -279,7 +351,10 @@ pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
     let version: u32 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version == 0 {
         tx.execute_batch(SCHEMA_V1)?;
-    } else if version != 1 {
+        tx.execute_batch(SCHEMA_V2_TABLES)?;
+    } else if version == 1 {
+        tx.execute_batch(SCHEMA_V2_TABLES)?;
+    } else if version != 2 {
         return Err(CoreError::Storage(format!(
             "Versi skema mobile tidak didukung: {version}"
         )));
@@ -428,6 +503,36 @@ pub(super) fn seed_default_accounts(
                 "6130",
                 "Belanja & Rumah Tangga",
                 AccountKind::Expense,
+                AccountSubtype::General,
+            ),
+            (
+                "6140",
+                "Gaya Hidup & Hiburan",
+                AccountKind::Expense,
+                AccountSubtype::General,
+            ),
+            (
+                "6150",
+                "Kesehatan & Asuransi",
+                AccountKind::Expense,
+                AccountSubtype::General,
+            ),
+            (
+                "6160",
+                "Donasi & Pengembangan",
+                AccountKind::Expense,
+                AccountSubtype::General,
+            ),
+            (
+                "1150",
+                "Dana Darurat",
+                AccountKind::Asset,
+                AccountSubtype::Bank,
+            ),
+            (
+                "1160",
+                "Investasi",
+                AccountKind::Asset,
                 AccountSubtype::General,
             ),
         ],
