@@ -215,7 +215,8 @@ flowchart LR
 - `src/` — Aplikasi desktop Windows (`iced`, SQLite lokal, OCR `ocrs` / `rten`, ekspor PDF & XLSX).
 - `crates/finance-core/` — Mesin pembukuan berpasangan, validasi transaksi, pelaporan, parser OCR, kriptografi (`Argon2id`, `ChaCha20-Poly1305`, `Ed25519`), kontainer `.fplus`, dan backup `.fplusbak`.
 - `crates/finance-ffi/` — Jembatan native Android melalui UniFFI (`libfinance_ffi.so` untuk `arm64-v8a` & `x86_64`).
-- `android/` — Aplikasi Android Jetpack Compose Material 3 (`core/designsystem`, `core/bridge`, `core/platform`, `app`).
+- `android/` — Aplikasi Android Jetpack Compose Material 3 (`core/designsystem`, `core/bridge`, `core/platform`, `app`) — termasuk **Lab Kekayaan & Pareto 80/20**, **Voice Quick-Entry**, **Opportunity Cost Nudge**, dan **2 Widget Layar Utama** (`M17–M20` pada branch `feat/ref-enrichment-m17-m20-w14-w16`).
+- `web/` — **Web Financial Expense Studio** (`W14–W16`, terpisah dari runtime Rust/Android, tanpa dependensi eksternal) berbagi paritas matematis tepat 0 selisih lewat `docs/golden-math-vectors.json`.
 
 ### Perintah Verifikasi Lokal (Windows PowerShell)
 
@@ -241,5 +242,6 @@ Set-Location android
 - [Arsitektur Sistem](ARCHITECTURE.md) &middot; [Aturan Bisnis & Akuntansi](BUSINESS_RULES.md) &middot; [Model Data SQLite](DATA_MODEL.md)
 - [Model Ancaman & Kriptografi](SECURITY.md) &middot; [Panduan Desain UI](DESIGN.md) &middot; [Panduan Mobile](docs/MOBILE_USER_GUIDE.md)
 - [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v0.5.0](specs/RELEASE-v0.5.0.md)
+- [Audit 18 Referensi Clean-Room](docs/REFERENCE_ANALYSIS_LEDGER.md) &middot; [Protokol Pertukaran v1–v4](docs/EXCHANGE_PROTOCOL.md) &middot; [Golden Math Vectors](docs/golden-math-vectors.json) &middot; [Changelog](CHANGELOG.md)
 
 </details>
