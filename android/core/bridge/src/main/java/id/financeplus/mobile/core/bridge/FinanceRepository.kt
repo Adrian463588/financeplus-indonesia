@@ -1,5 +1,6 @@
 package id.financeplus.mobile.core.bridge
 
+import id.financeplus.mobile.bridge.uniffi.FfiAiInsightCard
 import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
 import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
@@ -12,10 +13,13 @@ import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureState
 import id.financeplus.mobile.bridge.uniffi.FfiCategoryBucketMap
+import id.financeplus.mobile.bridge.uniffi.FfiDuplicateMatch
 import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
+import id.financeplus.mobile.bridge.uniffi.FfiExtractedReceipt
 import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
 import id.financeplus.mobile.bridge.uniffi.FfiImportSummary
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiMerchantCorrectionRule
 import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
 import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
@@ -24,8 +28,14 @@ import id.financeplus.mobile.bridge.uniffi.FfiPersonalSyncSummary
 import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryRequest
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptImpactPreview
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptLineItemRecord
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptRecord
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptSource
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringBillView
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
+import id.financeplus.mobile.bridge.uniffi.FfiRedactionResult
 import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPlan
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
@@ -36,8 +46,11 @@ import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.bridge.uniffi.FinanceEngine
 import id.financeplus.mobile.bridge.uniffi.parseOcrTextPreview
+import id.financeplus.mobile.bridge.uniffi.previewIndonesianReceipt
 import id.financeplus.mobile.bridge.uniffi.previewSalarySplit
+import id.financeplus.mobile.bridge.uniffi.redactPiiPreview
 import id.financeplus.mobile.bridge.uniffi.restoreEncryptedBackup
+import id.financeplus.mobile.bridge.uniffi.validateReceiptDraftMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -538,6 +551,14 @@ class FinanceRepository(
         getOrOpenEngine(workspaceId).exportPersonalSyncV2Fplus(passphrase, anchorDate)
     }
 
+    suspend fun exportPersonalSyncV3Fplus(
+        workspaceId: String,
+        passphrase: String,
+        anchorDate: String,
+    ): ByteArray = withIo {
+        getOrOpenEngine(workspaceId).exportPersonalSyncV3Fplus(passphrase, anchorDate)
+    }
+
     suspend fun importPersonalSyncV2Fplus(
         workspaceId: String,
         passphrase: String,
@@ -546,6 +567,151 @@ class FinanceRepository(
         val summary = getOrOpenEngine(workspaceId).importPersonalSyncV2Fplus(passphrase, packageBytes)
         bumpRevision()
         summary
+    }
+
+    fun previewReceipt(rawText: String, source: FfiReceiptSource, fallbackDate: String): FfiExtractedReceipt =
+        previewIndonesianReceipt(rawText, source, fallbackDate)
+
+    fun revalidateReceiptMath(draft: FfiExtractedReceipt): FfiExtractedReceipt =
+        validateReceiptDraftMath(draft)
+
+    fun redactPii(rawText: String): FfiRedactionResult = redactPiiPreview(rawText)
+
+    suspend fun enqueueAndParseReceipt(
+        workspaceId: String,
+        evidenceId: String?,
+        rawOcrText: String,
+        phashHex: String,
+        source: FfiReceiptSource,
+        fallbackDate: String,
+    ): FfiReceiptQueueItem = withIo {
+        val item = getOrOpenEngine(workspaceId).enqueueAndParseReceipt(
+            evidenceId,
+            rawOcrText,
+            phashHex,
+            source,
+            fallbackDate,
+        )
+        bumpRevision()
+        item
+    }
+
+    suspend fun listReceiptQueue(workspaceId: String): List<FfiReceiptQueueItem> = withIo {
+        getOrOpenEngine(workspaceId).listReceiptQueue()
+    }
+
+    suspend fun deleteReceiptQueueItem(workspaceId: String, queueId: String): Boolean = withIo {
+        val deleted = getOrOpenEngine(workspaceId).deleteReceiptQueueItem(queueId)
+        bumpRevision()
+        deleted
+    }
+
+    suspend fun checkReceiptDuplicate(
+        workspaceId: String,
+        orderId: String,
+        phashHex: String,
+        merchant: String,
+        grandTotalMinor: Long,
+        occurredDate: String,
+        occurredTime: String?,
+    ): FfiDuplicateMatch? = withIo {
+        getOrOpenEngine(workspaceId).checkReceiptDuplicate(
+            orderId,
+            phashHex,
+            merchant,
+            grandTotalMinor,
+            occurredDate,
+            occurredTime,
+        )
+    }
+
+    suspend fun previewReceiptImpact(
+        workspaceId: String,
+        draft: FfiExtractedReceipt,
+        anchorDate: String,
+        splitMixedBasket: Boolean,
+    ): FfiReceiptImpactPreview = withIo {
+        getOrOpenEngine(workspaceId).previewReceiptImpact(draft, anchorDate, splitMixedBasket)
+    }
+
+    suspend fun confirmReceiptExpense(
+        workspaceId: String,
+        queueId: String?,
+        evidenceId: String?,
+        phashHex: String,
+        draft: FfiExtractedReceipt,
+        paymentWalletCode: String,
+        splitMixedBasket: Boolean,
+        learnRule: Boolean,
+        userNote: String,
+    ): FfiReceiptRecord = withIo {
+        val rec = getOrOpenEngine(workspaceId).confirmReceiptExpense(
+            queueId,
+            evidenceId,
+            phashHex,
+            draft,
+            paymentWalletCode,
+            splitMixedBasket,
+            learnRule,
+            userNote,
+        )
+        bumpRevision()
+        rec
+    }
+
+    suspend fun listReceipts(
+        workspaceId: String,
+        startDate: String? = null,
+        endDate: String? = null,
+    ): List<FfiReceiptRecord> = withIo {
+        getOrOpenEngine(workspaceId).listReceipts(startDate, endDate)
+    }
+
+    suspend fun listReceiptLineItems(workspaceId: String, receiptId: String): List<FfiReceiptLineItemRecord> =
+        withIo {
+            getOrOpenEngine(workspaceId).listReceiptLineItems(receiptId)
+        }
+
+    suspend fun listMerchantRules(workspaceId: String): List<FfiMerchantCorrectionRule> = withIo {
+        getOrOpenEngine(workspaceId).listMerchantRules()
+    }
+
+    suspend fun upsertMerchantRule(
+        workspaceId: String,
+        merchantPattern: String,
+        itemKeyword: String,
+        targetCategoryCode: String,
+        targetBucket: FfiBucketType,
+    ): FfiMerchantCorrectionRule = withIo {
+        val r = getOrOpenEngine(workspaceId).upsertMerchantRule(
+            merchantPattern,
+            itemKeyword,
+            targetCategoryCode,
+            targetBucket,
+        )
+        bumpRevision()
+        r
+    }
+
+    suspend fun deleteMerchantRule(workspaceId: String, ruleId: String): Boolean = withIo {
+        val ok = getOrOpenEngine(workspaceId).deleteMerchantRule(ruleId)
+        bumpRevision()
+        ok
+    }
+
+    suspend fun computeAndSaveAiInsights(
+        workspaceId: String,
+        anchorDate: String,
+    ): List<FfiAiInsightCard> = withIo {
+        getOrOpenEngine(workspaceId).computeAndSaveAiInsights(anchorDate)
+    }
+
+    suspend fun enforceReceiptRetention(
+        workspaceId: String,
+        maxAgeDays: Long,
+        nowEpochMs: Long,
+    ): UInt = withIo {
+        getOrOpenEngine(workspaceId).enforceReceiptImageRetention(maxAgeDays, nowEpochMs)
     }
 
     private fun getOrOpenEngine(workspaceId: String): FinanceEngine {

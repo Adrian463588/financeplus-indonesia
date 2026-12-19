@@ -1,18 +1,25 @@
 package id.financeplus.mobile
 
+import id.financeplus.mobile.bridge.uniffi.FfiAiInsightCard
 import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
 import id.financeplus.mobile.bridge.uniffi.FfiCategoryBucketMap
+import id.financeplus.mobile.bridge.uniffi.FfiDuplicateMatch
 import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
+import id.financeplus.mobile.bridge.uniffi.FfiExtractedReceipt
 import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiMerchantCorrectionRule
 import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
 import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.bridge.uniffi.FfiPersonalAnalytics
 import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptImpactPreview
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptRecord
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
 import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPlan
@@ -20,6 +27,7 @@ import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
 import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
 import id.financeplus.mobile.core.platform.KnownWorkspace
+import id.financeplus.mobile.core.platform.NormalizedRect
 import id.financeplus.mobile.core.platform.UserPreferences
 
 enum class PersonalTab(val label: String) {
@@ -52,6 +60,18 @@ data class OcrPendingDraft(
     val evidenceId: String? = null,
 )
 
+data class ActiveReceiptReview(
+    val queueId: String? = null,
+    val evidenceId: String? = null,
+    val phashHex: String = "",
+    val imageBytes: ByteArray? = null,
+    val totalBox: NormalizedRect? = null,
+    val draft: FfiExtractedReceipt,
+    val duplicate: FfiDuplicateMatch? = null,
+    val impact: FfiReceiptImpactPreview? = null,
+    val splitMixedBasket: Boolean = false,
+)
+
 data class FinanceUiState(
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
@@ -69,6 +89,13 @@ data class FinanceUiState(
     val personalAnalytics: FfiPersonalAnalytics? = null,
     val monthlyRecap: FfiMonthlyRecap? = null,
     val evidenceList: List<FfiEvidenceRecord> = emptyList(),
+    val receiptQueue: List<FfiReceiptQueueItem> = emptyList(),
+    val receipts: List<FfiReceiptRecord> = emptyList(),
+    val merchantRules: List<FfiMerchantCorrectionRule> = emptyList(),
+    val aiInsights: List<FfiAiInsightCard> = emptyList(),
+    val activeReceiptReview: ActiveReceiptReview? = null,
+    val isExtractingReceipt: Boolean = false,
+    val cloudByokConfigured: Boolean = false,
     val reportPeriodKind: FfiPeriodKind = FfiPeriodKind.MONTHLY,
     val reportAnchorDate: String = "",
     val reportCustomEndDate: String = "",

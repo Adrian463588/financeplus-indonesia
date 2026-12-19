@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.Settings
@@ -72,6 +73,8 @@ fun PersonalHomeScreen(
     onOpenTransactions: () -> Unit,
     onOpenSalarySetup: () -> Unit = {},
     onExecutePaydaySplit: () -> Unit = {},
+    onOpenReceiptScanner: () -> Unit = {},
+    onReviewQueueItem: (id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem) -> Unit = {},
 ) {
     val semantic = LocalFinanceSemanticColors.current
     val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
@@ -133,14 +136,61 @@ fun PersonalHomeScreen(
         }
 
         item {
-            Button(
-                onClick = onOpenQuickEntry,
-                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-                shape = MaterialTheme.shapes.small,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
-                Spacer(Modifier.width(AppSpacing.sm))
-                Text("Catat transaksi")
+                Button(
+                    onClick = onOpenQuickEntry,
+                    modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                    Spacer(Modifier.width(AppSpacing.xs))
+                    Text("Catat transaksi")
+                }
+                OutlinedButton(
+                    onClick = onOpenReceiptScanner,
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
+                    Spacer(Modifier.width(AppSpacing.xs))
+                    Text("Scan AI")
+                }
+            }
+        }
+
+        if (state.receiptQueue.isNotEmpty()) {
+            item {
+                val firstItem = state.receiptQueue.first()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "${state.receiptQueue.size} struk menunggu tinjauan",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                firstItem.extracted?.merchant ?: "Siap diperiksa secara offline",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                            )
+                        }
+                        TextButton(onClick = { onReviewQueueItem(firstItem) }) {
+                            Text("Tinjau")
+                        }
+                    }
+                }
             }
         }
 

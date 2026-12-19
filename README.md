@@ -21,14 +21,14 @@
 
 ## Unduh dan Pasang
 
-Rilis terbaru **`v0.4.0`** menambahkan alokasi gaji **Hamilton**, pelacakan biaya hidup harian, grafik **Compose `Canvas`** (Donut, Harian, Gantt, Tren 6 Bulan), dan sinkronisasi **`.fplus` v2** di **Windows Desktop** dan **Android Mobile**. Pilih paket sesuai perangkat Anda dari halaman [Rilis v0.4.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.4.0) atau unduh langsung di bawah ini:
+Rilis terbaru **`v0.5.0`** menambahkan pemindai struk **AI offline-first** untuk struk Indonesia (**Gojek, JakLingko, MRT Jakarta, GoFood, ShopeeFood, Dining PB1, Hypermart**), split keranjang campuran, Coach Keuangan berbasis angka pasti, dan sinkronisasi **`.fplus` v3**. Pilih paket sesuai perangkat Anda dari halaman [Rilis v0.5.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v0.5.0) atau unduh langsung di bawah ini:
 
 | Perangkat | Berkas Unduhan | Ukuran | Cara Menggunakan |
 |---|---|---|---|
-| **Windows 10/11 (64-bit)**<br />*Installer `.exe`* | [FinancePlus-Indonesia-0.4.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.4.0/FinancePlus-Indonesia-0.4.0-Setup-x64.exe) | `15.4 MiB` | **Disarankan.** Klik dua kali berkas `.exe`, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
-| **Windows 10/11 (64-bit)**<br />*Portabel `.zip`* | [FinancePlus-Indonesia-0.4.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.4.0/FinancePlus-Indonesia-0.4.0-Windows-x64.zip) | `17.2 MiB` | Ekstrak seluruh isi folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa proses instalasi. |
-| **Android 8.0+**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.4.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.4.0/FinancePlus-Mobile-0.4.0-Android.apk) | `45.8 MiB` | Unduh di ponsel Android, izinkan instalasi aplikasi dari sumber terpercaya, lalu pasang dan buka **FinancePlus Mobile**. |
-| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.4.0/SHA256SUMS.txt) | — | Opsional untuk memastikan keaslian berkas setelah unduhan selesai (`certutil -hashfile <berkas> SHA256`). |
+| **Windows 10/11 (64-bit)**<br />*Installer `.exe`* | [FinancePlus-Indonesia-0.5.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.5.0/FinancePlus-Indonesia-0.5.0-Setup-x64.exe) | `15.4 MiB` | **Disarankan.** Klik dua kali berkas `.exe`, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
+| **Windows 10/11 (64-bit)**<br />*Portabel `.zip`* | [FinancePlus-Indonesia-0.5.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.5.0/FinancePlus-Indonesia-0.5.0-Windows-x64.zip) | `17.3 MiB` | Ekstrak seluruh isi folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa proses instalasi. |
+| **Android 8.0+**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-0.5.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.5.0/FinancePlus-Mobile-0.5.0-Android.apk) | `46.8 MiB` | Unduh di ponsel Android, izinkan instalasi aplikasi dari sumber terpercaya, lalu pasang dan buka **FinancePlus Mobile**. |
+| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v0.5.0/SHA256SUMS.txt) | — | Opsional untuk memastikan keaslian berkas setelah unduhan selesai (`certutil -hashfile <berkas> SHA256`). |
 
 > [!NOTE]
 > Berkas `.exe` dan `.apk` memakai penandatanganan lokal untuk pratinjau rilis terbuka, bukan sertifikat komersial berbayar. Saat Windows SmartScreen atau Android Play Protect meminta konfirmasi pertama kali, pilih jalankan/pasang bila checksum cocok dengan `SHA256SUMS.txt` atau bangun langsung dari kode sumber di repo ini.
@@ -45,15 +45,15 @@ Rilis terbaru **`v0.4.0`** menambahkan alokasi gaji **Hamilton**, pelacakan biay
    - Pembukuan berpasangan memastikan transfer antar-dompet tidak dihitung ganda sebagai pemasukan atau pengeluaran.
 3. **Cadangkan atau tukar data tanpa internet**
    - Buat file cadangan terenkripsi **`.fplusbak`** dengan kata sandi pilihan Anda kapan saja melalui menu **Pengaturan**.
-   - Jika memakai Windows dan Android bersamaan, gunakan kontainer terenkripsi **`.fplus` v2** di menu **Pengaturan / Laporan / Sinkron** untuk memindahkan catatan cabang maupun alokasi keuangan pribadi via kabel, flashdisk, atau Bluetooth.
+   - Jika memakai Windows dan Android bersamaan, gunakan kontainer terenkripsi **`.fplus` v3** di menu **Pengaturan / Laporan / Sinkron** untuk memindahkan catatan cabang, alokasi gaji, maupun metadata struk via kabel, flashdisk, atau Bluetooth.
 
 <details>
-<summary>Checklist kode checksum SHA-256 rilis v0.4.0</summary>
+<summary>Checklist kode checksum SHA-256 rilis v0.5.0</summary>
 
 ```text
-e82e04363fdab79785b71b7bc77a90c7b6fead870516746c889d79c317b9ada0  FinancePlus-Indonesia-0.4.0-Setup-x64.exe
-fe30e8d54bff9582ff8bf4bd4c6da49912a680fc46e983e8a2a1e23e1ee482fa  FinancePlus-Indonesia-0.4.0-Windows-x64.zip
-5f2c7b4cbf4b44ca0f1346969109eb99aa591e98c006eaf583c9c0a02f9a8e04  FinancePlus-Mobile-0.4.0-Android.apk
+5fd916e83e57fd9842bdd36fece1e37040e6999c6879b06189c46236769baa46  FinancePlus-Indonesia-0.5.0-Setup-x64.exe
+aa2204f91067ea8081bb8cabbd822771354c4826e9412c85edc9036cc1844a5a  FinancePlus-Indonesia-0.5.0-Windows-x64.zip
+25bf5ea1fe689148ebbc5800acd0fa8eaf5704d17447bfe7a999d009f9c222cd  FinancePlus-Mobile-0.5.0-Android.apk
 ```
 
 </details>
@@ -151,11 +151,13 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
     </td>
     <td width="25%" align="center">
       <strong>15. Rekapan &amp; Tren 6 Bulan</strong><br />
-      <img src="docs/screenshots/mobile/15_personal_recap_trend.png" alt="Rekapan bulanan, tren 6 bulan, dan ekspor sync v2" width="220" /><br />
-      <sub>Tren 6 bulan (<em>Masuk</em>, <em>Biaya Hidup</em>, <em>Tabungan/Inv</em>), ekspor CSV/JSON, dan sinkronisasi <code>.fplus</code> v2.</sub>
+      <img src="docs/screenshots/mobile/15_personal_recap_trend.png" alt="Rekapan bulanan, tren 6 bulan, dan ekspor sync" width="220" /><br />
+      <sub>Tren 6 bulan (<em>Masuk</em>, <em>Biaya Hidup</em>, <em>Tabungan/Inv</em>), Coach Keuangan, ekspor CSV/JSON, dan sinkronisasi <code>.fplus</code> v3.</sub>
     </td>
     <td width="25%" align="center">
-      <sub><strong>Privasi &amp; Akurasi</strong><br /><br />Perhitungan memakai integer rupiah (tanpa <em>float</em>) dan mendukung mode sembunyikan saldo (<code>Rp •••••••</code>).</sub>
+      <strong>16. AI Struk &amp; Privasi</strong><br />
+      <img src="docs/screenshots/mobile/16_ai_settings_privacy.png" alt="Pengaturan AI offline-only, penyamaran PII, dan retensi struk" width="220" /><br />
+      <sub>Mode <em>Offline Saja (Default)</em>, penyamaran PII, retensi foto 30/90/365 hari, kunci BYOK Keystore, dan aturan cerdas.</sub>
     </td>
   </tr>
 </table>
@@ -226,7 +228,7 @@ cargo test --workspace --locked
 cargo build --release --locked
 
 # 2. Paket Installer .exe & ZIP Portabel (memerlukan NSIS & model OCR di output/models/)
-./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 0.4.0
+./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 0.5.0
 
 # 3. Binding Rust -> Kotlin NDK & Aplikasi Android
 ./scripts/build-android-rust.ps1
@@ -238,6 +240,6 @@ Set-Location android
 
 - [Arsitektur Sistem](ARCHITECTURE.md) &middot; [Aturan Bisnis & Akuntansi](BUSINESS_RULES.md) &middot; [Model Data SQLite](DATA_MODEL.md)
 - [Model Ancaman & Kriptografi](SECURITY.md) &middot; [Panduan Desain UI](DESIGN.md) &middot; [Panduan Mobile](docs/MOBILE_USER_GUIDE.md)
-- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v0.4.0](specs/RELEASE-v0.4.0.md)
+- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v0.5.0](specs/RELEASE-v0.5.0.md)
 
 </details>

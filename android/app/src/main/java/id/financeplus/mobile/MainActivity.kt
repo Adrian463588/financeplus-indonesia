@@ -2,8 +2,10 @@ package id.financeplus.mobile
 
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -74,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptSource
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.ErrorBanner
@@ -90,6 +93,8 @@ import id.financeplus.mobile.ui.OnboardingScreen
 import id.financeplus.mobile.ui.PersonalHomeScreen
 import id.financeplus.mobile.ui.PosCashCountDialog
 import id.financeplus.mobile.ui.QuickEntrySheet
+import id.financeplus.mobile.ui.ReceiptReviewSheet
+import id.financeplus.mobile.ui.ReceiptScannerDialog
 import id.financeplus.mobile.ui.ReportsScreen
 import id.financeplus.mobile.ui.SalarySetupSheet
 import id.financeplus.mobile.ui.SettingsScreen
@@ -107,8 +112,16 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        viewModel.refreshAiSettingsStatus(this)
+        val initialSharedUris = extractSharedUris(intent)
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(initialSharedUris, state.workspace?.id) {
+                if (initialSharedUris.isNotEmpty() && state.workspace != null) {
+                    viewModel.ingestReceiptUris(this@MainActivity, initialSharedUris, FfiReceiptSource.OS_SHARE)
+                    intent?.action = Intent.ACTION_MAIN
+                }
+            }
             val isDark = when (state.prefs.themeMode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -148,6 +161,39 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uris = extractSharedUris(intent)
+        if (uris.isNotEmpty()) {
+            viewModel.ingestReceiptUris(this, uris, FfiReceiptSource.OS_SHARE)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSharedUris(intent: Intent?): List<Uri> {
+        if (intent == null) return emptyList()
+        return when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                listOfNotNull(uri)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                list?.filterNotNull()?.take(10) ?: emptyList()
+            }
+            else -> emptyList()
+        }
+    }
 }
 
 @Composable
@@ -170,7 +216,13 @@ private fun FinancePlusAppRoot(
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? ->
-        if (uri != null) viewModel.runOcrFromUri(context, uri)
+        if (uri != null) viewModel.ingestReceiptUris(context, listOf(uri), FfiReceiptSource.AI_ON_DEVICE)
+    }
+
+    val batchPhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(10),
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) viewModel.ingestReceiptUris(context, uris, FfiReceiptSource.AI_ON_DEVICE)
     }
 
     val documentPicker = rememberLauncherForActivityResult(
@@ -462,6 +514,16 @@ private fun FinancePlusAppRoot(
                             }
                             viewModel.deleteWorkspace(workspaceId)
                         },
+                        onSetAiMode = viewModel::setAiProcessingMode,
+                        onTogglePiiRedaction = viewModel::setPiiRedactionEnabled,
+                        onSetRetentionDays = viewModel::setReceiptRetentionDays,
+                        onSaveCloudConfig = { endpoint, key ->
+                            viewModel.setCloudEndpointUrl(endpoint)
+                            if (key.isNotBlank()) viewModel.saveCloudByokKey(context, key)
+                        },
+                        onClearCloudKey = { viewModel.saveCloudByokKey(context, "") },
+                        onRunRetentionCleanup = viewModel::runImageRetentionCleanup,
+                        onDeleteMerchantRule = viewModel::deleteMerchantRule,
                     )
                     showWallets -> WalletsScreen(
                         state = state,
@@ -514,6 +576,8 @@ private fun FinancePlusAppRoot(
                             onOpenTransactions = { personalTab = PersonalTab.TRANSAKSI },
                             onOpenSalarySetup = { showSalarySetup = true },
                             onExecutePaydaySplit = { viewModel.executePaydaySplit() },
+                            onOpenReceiptScanner = { triggerOcrCapture() },
+                            onReviewQueueItem = viewModel::openQueueItemForReview,
                         )
                         PersonalTab.TRANSAKSI -> TransactionsScreen(
                             state = state,
@@ -669,19 +733,19 @@ private fun FinancePlusAppRoot(
 
     if (pendingSyncV2ExportDialog) {
         PassphrasePromptDialog(
-            title = "Ekspor Sinkron Pribadi (.fplus v2)",
+            title = "Ekspor Sinkron Pribadi (.fplus v3)",
             onDismiss = { pendingSyncV2ExportDialog = false },
             onConfirm = { pass ->
                 pendingPassphrase = pass
                 pendingSyncV2ExportDialog = false
-                exportSyncV2Launcher.launch("sync-v2-${state.workspace.id}.fplus")
+                exportSyncV2Launcher.launch("sync-v3-${state.workspace.id}.fplus")
             },
         )
     }
 
     if (pendingSyncV2ImportDialog) {
         PassphrasePromptDialog(
-            title = "Impor Sinkron Pribadi (.fplus v2)",
+            title = "Impor Sinkron Pribadi (.fplus v2/v3)",
             onDismiss = { pendingSyncV2ImportDialog = false },
             onConfirm = { pass ->
                 pendingPassphrase = pass
@@ -692,16 +756,58 @@ private fun FinancePlusAppRoot(
     }
 
     if (showCameraCapture) {
-        CameraReceiptDialog(
-            onDismiss = { showCameraCapture = false },
-            onCapturedUri = { uri ->
-                showCameraCapture = false
-                viewModel.runOcrFromUri(context, uri)
+        if (isBusiness) {
+            CameraReceiptDialog(
+                onDismiss = { showCameraCapture = false },
+                onCapturedUri = { uri ->
+                    showCameraCapture = false
+                    viewModel.runOcrFromUri(context, uri)
+                },
+                onError = {
+                    showCameraCapture = false
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+        } else {
+            ReceiptScannerDialog(
+                onDismiss = { showCameraCapture = false },
+                onCapturedUris = { uris, thermalBoost ->
+                    showCameraCapture = false
+                    viewModel.ingestReceiptUris(
+                        context = context,
+                        uris = uris,
+                        source = FfiReceiptSource.AI_ON_DEVICE,
+                        thermalBoost = thermalBoost,
+                        stitchAsSingleReceipt = uris.size > 1,
+                    )
+                },
+                onPickGalleryBatch = {
+                    showCameraCapture = false
+                    batchPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onError = {
+                    showCameraCapture = false
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+        }
+    }
+
+    state.activeReceiptReview?.let { review ->
+        ReceiptReviewSheet(
+            state = state,
+            review = review,
+            onUpdateDraft = viewModel::updateActiveReviewDraft,
+            onEnhanceCloud = {
+                if (state.cloudByokConfigured) {
+                    viewModel.enhanceActiveReviewWithCloud(context)
+                } else {
+                    viewModel.dismissActiveReceiptReview()
+                    showSettings = true
+                }
             },
-            onError = {
-                showCameraCapture = false
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
+            onConfirm = viewModel::confirmActiveReceiptReview,
+            onDismiss = viewModel::dismissActiveReceiptReview,
         )
     }
 }

@@ -11,16 +11,22 @@ import id.financeplus.mobile.bridge.uniffi.FfiAllocationBucket
 import id.financeplus.mobile.bridge.uniffi.FfiBucketInput
 import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
+import id.financeplus.mobile.bridge.uniffi.FfiExtractedReceipt
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptSource
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
 import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.core.bridge.FinanceRepository
 import id.financeplus.mobile.core.designsystem.BrandPalette
 import id.financeplus.mobile.core.designsystem.ThemeMode
+import id.financeplus.mobile.core.platform.AiProcessingMode
 import id.financeplus.mobile.core.platform.AppPreferencesRepository
+import id.financeplus.mobile.core.platform.KeystoreManager
 import id.financeplus.mobile.core.platform.MlKitOcrHelper
+import id.financeplus.mobile.core.platform.OptionalCloudLlmClient
 import id.financeplus.mobile.core.platform.PdfReportGenerator
 import id.financeplus.mobile.core.platform.UserPreferences
 import kotlinx.coroutines.Dispatchers
@@ -324,12 +330,12 @@ class FinanceViewModel(
         val wsId = _uiState.value.workspace?.id ?: return
         viewModelScope.launch {
             runAction {
-                val bytes = repo.exportPersonalSyncV2Fplus(wsId, passphrase, today)
+                val bytes = repo.exportPersonalSyncV3Fplus(wsId, passphrase, today)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v2")
+                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v3")
                 }
-                _uiState.update { it.copy(statusBanner = "Paket sinkron pribadi .fplus v2 tersimpan") }
+                _uiState.update { it.copy(statusBanner = "Paket sinkron pribadi .fplus v3 tersimpan") }
             }
         }
     }
@@ -340,15 +346,289 @@ class FinanceViewModel(
             runAction {
                 val bytes = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IllegalStateException("Gagal membaca berkas .fplus v2")
+                        ?: throw IllegalStateException("Gagal membaca berkas .fplus")
                 }
                 val summary = repo.importPersonalSyncV2Fplus(wsId, passphrase, bytes)
                 loadWorkspaceData(wsId)
                 _uiState.update {
                     it.copy(
-                        statusBanner = "Sinkron v2: rencana=${if (summary.salaryPlanUpdated) "diperbarui" else "tetap"}, map=${summary.categoryMapsApplied}, tagihan=${summary.billsApplied}, duplikat=${summary.duplicateSkipped}, konflik=${summary.conflicts}",
+                        statusBanner = "Sinkron v3: rencana=${if (summary.salaryPlanUpdated) "baru" else "tetap"}, struk=${summary.receiptsApplied}, aturan=${summary.rulesApplied}, duplikat=${summary.duplicateSkipped}, konflik=${summary.conflicts}",
                     )
                 }
+            }
+        }
+    }
+
+    fun ingestReceiptUris(
+        context: Context,
+        uris: List<Uri>,
+        source: FfiReceiptSource,
+        thermalBoost: Boolean = false,
+        stitchAsSingleReceipt: Boolean = false,
+    ) {
+        val ws = _uiState.value.workspace ?: return
+        if (uris.isEmpty()) return
+        if (ws.mode == FfiWorkspaceMode.BUSINESS) {
+            runOcrFromUri(context, uris.first())
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isExtractingReceipt = true, errorMessage = null) }
+            runCatching {
+                if (stitchAsSingleReceipt && uris.size > 1) {
+                    val ocrRes = MlKitOcrHelper.recognizeFromUrisStitched(context, uris, thermalBoost)
+                    val saved = repo.storeEvidence(ws.id, ocrRes.mimeType, ocrRes.imageBytes, ocrRes.rawText)
+                    val qItem = repo.enqueueAndParseReceipt(ws.id, saved.id, ocrRes.rawText, ocrRes.phashHex, source, today)
+                    loadWorkspaceData(ws.id)
+                    qItem.extracted?.let { draft ->
+                        val dup = repo.checkReceiptDuplicate(ws.id, draft.orderId, ocrRes.phashHex, draft.merchant, draft.grandTotalMinor, draft.occurredDate, draft.occurredTime)
+                        val splitDefault = draft.lineItems.size >= 2
+                        val impact = repo.previewReceiptImpact(ws.id, draft, today, splitDefault)
+                        _uiState.update {
+                            it.copy(
+                                activeReceiptReview = ActiveReceiptReview(
+                                    queueId = qItem.id,
+                                    evidenceId = saved.id,
+                                    phashHex = ocrRes.phashHex,
+                                    imageBytes = ocrRes.imageBytes,
+                                    totalBox = ocrRes.totalBox,
+                                    draft = draft,
+                                    duplicate = dup,
+                                    impact = impact,
+                                    splitMixedBasket = splitDefault,
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    var firstReview: ActiveReceiptReview? = null
+                    uris.take(10).forEach { uri ->
+                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                        val ocrRes = if (mime.contains("pdf", ignoreCase = true)) {
+                            val bytes = withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                            }
+                            id.financeplus.mobile.core.platform.OcrImageResult(
+                                rawText = "Dokumen PDF\nTanggal: $today",
+                                imageBytes = bytes,
+                                mimeType = "application/pdf",
+                            )
+                        } else {
+                            MlKitOcrHelper.recognizeFromUri(context, uri, thermalBoost)
+                        }
+                        val saved = if (ocrRes.imageBytes.isNotEmpty()) {
+                            repo.storeEvidence(ws.id, ocrRes.mimeType, ocrRes.imageBytes, ocrRes.rawText)
+                        } else null
+                        val qItem = repo.enqueueAndParseReceipt(ws.id, saved?.id, ocrRes.rawText, ocrRes.phashHex, source, today)
+                        val extractedDraft = qItem.extracted
+                        if (firstReview == null && extractedDraft != null) {
+                            val dup = repo.checkReceiptDuplicate(ws.id, extractedDraft.orderId, ocrRes.phashHex, extractedDraft.merchant, extractedDraft.grandTotalMinor, extractedDraft.occurredDate, extractedDraft.occurredTime)
+                            val splitDefault = extractedDraft.lineItems.size >= 2
+                            val impact = repo.previewReceiptImpact(ws.id, extractedDraft, today, splitDefault)
+                            firstReview = ActiveReceiptReview(
+                                queueId = qItem.id,
+                                evidenceId = saved?.id,
+                                phashHex = ocrRes.phashHex,
+                                imageBytes = if (ocrRes.mimeType.startsWith("image/")) ocrRes.imageBytes else null,
+                                totalBox = ocrRes.totalBox,
+                                draft = extractedDraft,
+                                duplicate = dup,
+                                impact = impact,
+                                splitMixedBasket = splitDefault,
+                            )
+                        }
+                    }
+                    loadWorkspaceData(ws.id)
+                    _uiState.update {
+                        it.copy(
+                            activeReceiptReview = firstReview,
+                            statusBanner = if (uris.size > 1) "${uris.size.coerceAtMost(10)} struk masuk antrean lokal" else null,
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Gagal memproses struk") }
+            }
+            _uiState.update { it.copy(isExtractingReceipt = false) }
+        }
+    }
+
+    fun openQueueItemForReview(item: FfiReceiptQueueItem) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        val draft = item.extracted ?: return
+        viewModelScope.launch {
+            runAction {
+                val dup = repo.checkReceiptDuplicate(wsId, draft.orderId, item.phashHex, draft.merchant, draft.grandTotalMinor, draft.occurredDate, draft.occurredTime)
+                val splitDefault = draft.lineItems.size >= 2
+                val impact = repo.previewReceiptImpact(wsId, draft, today, splitDefault)
+                _uiState.update {
+                    it.copy(
+                        activeReceiptReview = ActiveReceiptReview(
+                            queueId = item.id,
+                            evidenceId = item.evidenceId,
+                            phashHex = item.phashHex,
+                            draft = draft,
+                            duplicate = dup,
+                            impact = impact,
+                            splitMixedBasket = splitDefault,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissQueueItem(queueId: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.deleteReceiptQueueItem(wsId, queueId)
+                loadWorkspaceData(wsId)
+            }
+        }
+    }
+
+    fun updateActiveReviewDraft(draft: FfiExtractedReceipt, splitMixed: Boolean) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        val current = _uiState.value.activeReceiptReview ?: return
+        viewModelScope.launch {
+            val validated = repo.revalidateReceiptMath(draft)
+            val impact = runCatching { repo.previewReceiptImpact(wsId, validated, today, splitMixed) }.getOrNull()
+            val dup = runCatching {
+                repo.checkReceiptDuplicate(wsId, validated.orderId, current.phashHex, validated.merchant, validated.grandTotalMinor, validated.occurredDate, validated.occurredTime)
+            }.getOrNull()
+            _uiState.update {
+                it.copy(
+                    activeReceiptReview = current.copy(
+                        draft = validated,
+                        impact = impact,
+                        duplicate = dup,
+                        splitMixedBasket = splitMixed,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun enhanceActiveReviewWithCloud(context: Context) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        val current = _uiState.value.activeReceiptReview ?: return
+        val prefs = _uiState.value.prefs
+        viewModelScope.launch {
+            runAction {
+                val redaction = repo.redactPii(current.draft.rawTextRedacted)
+                val apiKey = KeystoreManager.getOptionalCloudApiKey(context)
+                val res = OptionalCloudLlmClient.enhanceLowConfidenceText(
+                    mode = prefs.aiProcessingMode,
+                    endpointUrl = prefs.cloudEndpointUrl,
+                    apiKey = apiKey,
+                    redactedText = redaction.redactedText,
+                )
+                if (res.succeeded) {
+                    val reparsed = repo.previewReceipt(res.extractedText, FfiReceiptSource.AI_CLOUD_HYBRID, today)
+                    val impact = repo.previewReceiptImpact(wsId, reparsed, today, current.splitMixedBasket)
+                    _uiState.update {
+                        it.copy(
+                            activeReceiptReview = current.copy(draft = reparsed, impact = impact),
+                            statusBanner = res.note,
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(statusBanner = res.note) }
+                }
+            }
+        }
+    }
+
+    fun confirmActiveReceiptReview(
+        draft: FfiExtractedReceipt,
+        walletCode: String,
+        splitMixed: Boolean,
+        learnRule: Boolean,
+        note: String,
+    ) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        val review = _uiState.value.activeReceiptReview ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.confirmReceiptExpense(
+                    workspaceId = wsId,
+                    queueId = review.queueId,
+                    evidenceId = review.evidenceId,
+                    phashHex = review.phashHex,
+                    draft = draft,
+                    paymentWalletCode = walletCode,
+                    splitMixedBasket = splitMixed,
+                    learnRule = learnRule,
+                    userNote = note,
+                )
+                loadWorkspaceData(wsId)
+                _uiState.update {
+                    it.copy(
+                        activeReceiptReview = null,
+                        statusBanner = if (draft.txType == id.financeplus.mobile.bridge.uniffi.FfiReceiptTxType.WALLET_TOPUP) {
+                            "Top-up dicatat sebagai transfer (tidak dihitung biaya hidup)"
+                        } else {
+                            "Struk disimpan ke buku besar & analitik diperbarui"
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissActiveReceiptReview() {
+        _uiState.update { it.copy(activeReceiptReview = null) }
+    }
+
+    fun deleteMerchantRule(ruleId: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.deleteMerchantRule(wsId, ruleId)
+                loadWorkspaceData(wsId)
+                _uiState.update { it.copy(statusBanner = "Aturan merchant dihapus") }
+            }
+        }
+    }
+
+    fun refreshAiSettingsStatus(context: Context) {
+        _uiState.update { it.copy(cloudByokConfigured = KeystoreManager.hasOptionalCloudApiKey(context)) }
+    }
+
+    fun setAiProcessingMode(mode: AiProcessingMode) {
+        viewModelScope.launch { prefsRepo.setAiProcessingMode(mode) }
+    }
+
+    fun setPiiRedactionEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setPiiRedactionEnabled(enabled) }
+    }
+
+    fun setReceiptRetentionDays(days: Int) {
+        viewModelScope.launch { prefsRepo.setReceiptRetentionDays(days) }
+    }
+
+    fun setCloudEndpointUrl(url: String) {
+        viewModelScope.launch { prefsRepo.setCloudEndpointUrl(url) }
+    }
+
+    fun saveCloudByokKey(context: Context, apiKey: String) {
+        KeystoreManager.saveOptionalCloudApiKey(context, apiKey)
+        _uiState.update {
+            it.copy(
+                cloudByokConfigured = KeystoreManager.hasOptionalCloudApiKey(context),
+                statusBanner = if (apiKey.isBlank()) "Kunci cloud dihapus" else "Kunci cloud disimpan terenkripsi di Keystore",
+            )
+        }
+    }
+
+    fun runImageRetentionCleanup() {
+        val wsId = _uiState.value.workspace?.id ?: return
+        val days = _uiState.value.prefs.receiptRetentionDays.toLong()
+        viewModelScope.launch {
+            runAction {
+                val purged = repo.enforceReceiptRetention(wsId, days, System.currentTimeMillis())
+                _uiState.update { it.copy(statusBanner = "Pembersihan selesai: $purged lampiran lama dihapus (data terstruktur tetap utuh)") }
             }
         }
     }
@@ -808,6 +1088,10 @@ class FinanceViewModel(
                 val categoryBuckets = repo.listCategoryBuckets(workspaceId)
                 val analytics = repo.getPersonalAnalytics(workspaceId, today)
                 val recap = repo.getMonthlyRecap(workspaceId, today, 6u)
+                val queue = runCatching { repo.listReceiptQueue(workspaceId) }.getOrDefault(emptyList())
+                val receipts = runCatching { repo.listReceipts(workspaceId) }.getOrDefault(emptyList())
+                val rules = runCatching { repo.listMerchantRules(workspaceId) }.getOrDefault(emptyList())
+                val insights = runCatching { repo.computeAndSaveAiInsights(workspaceId, today) }.getOrDefault(emptyList())
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -823,6 +1107,10 @@ class FinanceViewModel(
                         personalAnalytics = analytics,
                         monthlyRecap = recap,
                         evidenceList = evidence,
+                        receiptQueue = queue,
+                        receipts = receipts,
+                        merchantRules = rules,
+                        aiInsights = insights,
                         report = report,
                     )
                 }

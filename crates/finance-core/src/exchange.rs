@@ -7,6 +7,7 @@ use crate::domain::{
     PosCashCount, RecurringReminder, ReportingSnapshot, StockOpnameItem, WorkspaceMode,
 };
 use crate::personal_finance::{CategoryBucketMapping, MonthlyRecap, SalaryPlan, SyncState};
+use crate::receipt_ai::{MerchantCorrectionRule, ReceiptLineItemRecord, ReceiptRecord};
 use crate::storage::MobileStore;
 use chrono::Utc;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
@@ -20,6 +21,7 @@ use zip::{ZipArchive, ZipWriter};
 pub const FPLUS_MAGIC: &[u8; 6] = b"FPLUS1";
 pub const SCHEMA_VERSION: u32 = 1;
 pub const SCHEMA_VERSION_V2: u32 = 2;
+pub const SCHEMA_VERSION_V3: u32 = 3;
 pub const MAX_COMPRESSED_BYTES: usize = 100 * 1024 * 1024;
 pub const MAX_EXPANDED_BYTES: u64 = 250 * 1024 * 1024;
 pub const MAX_ZIP_ENTRIES: usize = 1000;
@@ -42,6 +44,12 @@ pub struct PersonalFinanceSyncBundle {
     pub category_maps: Vec<CategoryBucketMapping>,
     pub recurring_bills: Vec<RecurringReminder>,
     pub recap_snapshot: Option<MonthlyRecap>,
+    #[serde(default)]
+    pub receipts: Vec<ReceiptRecord>,
+    #[serde(default)]
+    pub receipt_line_items: Vec<ReceiptLineItemRecord>,
+    #[serde(default)]
+    pub correction_rules: Vec<MerchantCorrectionRule>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +58,10 @@ pub struct PersonalSyncSummary {
     pub salary_plan_updated: bool,
     pub category_maps_applied: usize,
     pub bills_applied: usize,
+    #[serde(default)]
+    pub receipts_applied: usize,
+    #[serde(default)]
+    pub rules_applied: usize,
     pub duplicate_skipped: usize,
     pub conflicts: usize,
 }
@@ -232,12 +244,20 @@ pub fn build_signed_fplus_package(draft: &PackageDraft, passphrase: &str) -> Cor
         file_sizes.insert(name.clone(), u64::try_from(content.len()).unwrap_or(0));
     }
 
-    let schema_version =
-        if draft.personal_finance.is_some() || draft.kind == PackageKind::PersonalFinanceSync {
-            SCHEMA_VERSION_V2
+    let schema_version = if let Some(ref pf) = draft.personal_finance {
+        if !pf.receipts.is_empty()
+            || !pf.receipt_line_items.is_empty()
+            || !pf.correction_rules.is_empty()
+        {
+            SCHEMA_VERSION_V3
         } else {
-            SCHEMA_VERSION
-        };
+            SCHEMA_VERSION_V2
+        }
+    } else if draft.kind == PackageKind::PersonalFinanceSync {
+        SCHEMA_VERSION_V2
+    } else {
+        SCHEMA_VERSION
+    };
     let mut manifest = PackageManifest {
         schema_version,
         package_id: Uuid::new_v4().to_string(),
@@ -360,7 +380,10 @@ pub fn inspect_and_verify_fplus(
         .get("manifest.json")
         .ok_or_else(|| CoreError::Exchange("manifest.json tidak ditemukan".into()))?;
     let manifest: PackageManifest = serde_json::from_slice(manifest_raw)?;
-    if manifest.schema_version != SCHEMA_VERSION && manifest.schema_version != SCHEMA_VERSION_V2 {
+    if manifest.schema_version != SCHEMA_VERSION
+        && manifest.schema_version != SCHEMA_VERSION_V2
+        && manifest.schema_version != SCHEMA_VERSION_V3
+    {
         return Err(CoreError::Exchange(format!(
             "Versi skema .fplus tidak didukung: {}",
             manifest.schema_version
@@ -662,6 +685,59 @@ pub fn export_personal_sync_v2_fplus(
         category_maps,
         recurring_bills,
         recap_snapshot,
+        receipts: Vec::new(),
+        receipt_line_items: Vec::new(),
+        correction_rules: Vec::new(),
+    };
+    build_signed_fplus_package(
+        &PackageDraft {
+            kind: PackageKind::PersonalFinanceSync,
+            workspace_id: workspace_id.into(),
+            entity_id: None,
+            device_id,
+            signing_secret_hex: secret_hex,
+            events: Vec::new(),
+            evidence_blobs: BTreeMap::new(),
+            reference: None,
+            snapshot: None,
+            acks: None,
+            personal_finance: Some(bundle),
+        },
+        passphrase,
+    )
+}
+
+pub fn export_personal_sync_v3_fplus(
+    store: &MobileStore,
+    workspace_id: &str,
+    passphrase: &str,
+    anchor_date: &str,
+) -> CoreResult<Vec<u8>> {
+    let ws = store.get_workspace(workspace_id)?;
+    if ws.mode != WorkspaceMode::Personal {
+        return Err(CoreError::WorkspaceMismatch(
+            "Sinkronisasi pribadi .fplus v3 hanya untuk workspace Pribadi".into(),
+        ));
+    }
+    let (device_id, secret_hex, _) = store.device_identity()?;
+    let salary_plan = store.get_salary_plan(workspace_id)?;
+    let category_maps = store.list_category_buckets(workspace_id)?;
+    let recurring_bills = store.list_recurring_reminders(workspace_id)?;
+    let recap_snapshot = Some(store.get_monthly_recap(workspace_id, anchor_date, 6)?);
+    let receipts = store.list_receipts(workspace_id, None, None)?;
+    let mut receipt_line_items = Vec::new();
+    for r in &receipts {
+        receipt_line_items.extend(store.list_receipt_line_items(workspace_id, &r.id)?);
+    }
+    let correction_rules = store.list_merchant_rules(workspace_id)?;
+    let bundle = PersonalFinanceSyncBundle {
+        salary_plan,
+        category_maps,
+        recurring_bills,
+        recap_snapshot,
+        receipts,
+        receipt_line_items,
+        correction_rules,
     };
     build_signed_fplus_package(
         &PackageDraft {
@@ -703,6 +779,8 @@ pub fn import_personal_sync_v2_fplus(
     let mut salary_plan_updated = false;
     let mut category_maps_applied = 0usize;
     let mut bills_applied = 0usize;
+    let mut receipts_applied = 0usize;
+    let mut rules_applied = 0usize;
     let mut duplicate_skipped = 0usize;
     let mut conflicts = 0usize;
 
@@ -861,11 +939,141 @@ pub fn import_personal_sync_v2_fplus(
         bills_applied += 1;
     }
 
+    // Apply v3 receipt metadata + line items + active learning rules (never breaks v2 bundles!)
+    for r in bundle.receipts {
+        let payload_hash = sha256_hex(&serde_json::to_vec(&r)?);
+        let prev: Option<(i64, String)> = store
+            .db
+            .query_row(
+                "SELECT updated_at_epoch_ms, payload_hash FROM personal_sync_record WHERE workspace_id=?1 AND entity_kind='receipt' AND record_id=?2",
+                params![workspace_id, r.id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        match prev {
+            Some((ts, h)) if h == payload_hash && ts >= r.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+                continue;
+            }
+            Some((ts, h)) if ts == r.updated_at_epoch_ms && h != payload_hash => {
+                conflicts += 1;
+                continue;
+            }
+            Some((ts, _)) if ts > r.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+                continue;
+            }
+            _ => {}
+        }
+        store.db.execute(
+            "INSERT INTO receipts(
+                id,workspace_id,evidence_id,order_id,phash_hex,merchant,merchant_norm,service_type,tx_type,source,
+                occurred_date,occurred_time,occurred_epoch_ms,payment_method,route_summary,
+                subtotal_minor,tax_minor,service_fee_minor,delivery_fee_minor,platform_fee_minor,tip_minor,discount_minor,rounding_minor,
+                grand_total_minor,math_status,math_delta_minor,confidence_bps,raw_text_redacted,journal_id,created_at_epoch_ms,updated_at_epoch_ms,sync_state
+             ) VALUES (
+                ?1,?2,NULL,?3,?4,?5,?6,?7,?8,?9,
+                ?10,?11,?12,?13,?14,
+                ?15,?16,?17,?18,?19,?20,?21,?22,
+                ?23,?24,?25,?26,?27,NULL,?28,?29,'synced'
+             )
+             ON CONFLICT(id) DO UPDATE SET
+                merchant=excluded.merchant, merchant_norm=excluded.merchant_norm, service_type=excluded.service_type,
+                tx_type=excluded.tx_type, grand_total_minor=excluded.grand_total_minor, math_status=excluded.math_status,
+                math_delta_minor=excluded.math_delta_minor, updated_at_epoch_ms=excluded.updated_at_epoch_ms, sync_state='synced'",
+            params![
+                r.id, workspace_id, r.order_id, r.phash_hex, r.merchant, r.merchant_norm,
+                r.service_type.as_str(), r.tx_type.as_str(), r.source.as_str(),
+                r.occurred_date, r.occurred_time, r.occurred_epoch_ms, r.payment_method, r.route_summary,
+                r.fees.subtotal_minor, r.fees.tax_minor, r.fees.service_fee_minor, r.fees.delivery_fee_minor,
+                r.fees.platform_fee_minor, r.fees.tip_minor, r.fees.discount_minor, r.fees.rounding_minor,
+                r.grand_total_minor, r.math_status.as_str(), r.math_delta_minor, i64::from(r.confidence_bps),
+                r.raw_text_redacted, r.created_at_epoch_ms, r.updated_at_epoch_ms
+            ],
+        )?;
+        store.db.execute(
+            "INSERT INTO personal_sync_record(workspace_id,entity_kind,record_id,revision,updated_at_epoch_ms,payload_hash,sync_state)
+             VALUES (?1,'receipt',?2,1,?3,?4,'synced')
+             ON CONFLICT(workspace_id,entity_kind,record_id) DO UPDATE SET
+               revision=revision+1, updated_at_epoch_ms=excluded.updated_at_epoch_ms, payload_hash=excluded.payload_hash, sync_state='synced'",
+            params![workspace_id, r.id, r.updated_at_epoch_ms, payload_hash],
+        )?;
+        receipts_applied += 1;
+    }
+
+    for item in bundle.receipt_line_items {
+        let receipt_exists: bool = store
+            .db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM receipts WHERE workspace_id=?1 AND id=?2)",
+                params![workspace_id, item.receipt_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if !receipt_exists {
+            continue;
+        }
+        store.db.execute(
+            "INSERT OR IGNORE INTO receipt_line_items(id,receipt_id,workspace_id,line_no,name,qty_milli,unit_price_minor,discount_minor,line_total_minor,bucket_type,account_code,child_journal_id)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,NULL)",
+            params![
+                item.id, item.receipt_id, workspace_id, item.line_no, item.name, item.qty_milli,
+                item.unit_price_minor, item.discount_minor, item.line_total_minor,
+                item.bucket_type.as_str(), item.account_code
+            ],
+        )?;
+    }
+
+    for rule in bundle.correction_rules {
+        let payload_hash = sha256_hex(&serde_json::to_vec(&rule)?);
+        let prev: Option<(i64, String)> = store
+            .db
+            .query_row(
+                "SELECT updated_at_epoch_ms, payload_hash FROM personal_sync_record WHERE workspace_id=?1 AND entity_kind='correction_rule' AND record_id=?2",
+                params![workspace_id, rule.id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        match prev {
+            Some((ts, h)) if h == payload_hash && ts >= rule.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+                continue;
+            }
+            Some((ts, h)) if ts == rule.updated_at_epoch_ms && h != payload_hash => {
+                conflicts += 1;
+                continue;
+            }
+            Some((ts, _)) if ts > rule.updated_at_epoch_ms => {
+                duplicate_skipped += 1;
+                continue;
+            }
+            _ => {}
+        }
+        store.upsert_merchant_rule(
+            workspace_id,
+            &rule.merchant_pattern,
+            &rule.item_keyword,
+            &rule.target_category_code,
+            rule.target_bucket,
+            rule.updated_at_epoch_ms,
+        )?;
+        store.db.execute(
+            "INSERT INTO personal_sync_record(workspace_id,entity_kind,record_id,revision,updated_at_epoch_ms,payload_hash,sync_state)
+             VALUES (?1,'correction_rule',?2,1,?3,?4,'synced')
+             ON CONFLICT(workspace_id,entity_kind,record_id) DO UPDATE SET
+               revision=revision+1, updated_at_epoch_ms=excluded.updated_at_epoch_ms, payload_hash=excluded.payload_hash, sync_state='synced'",
+            params![workspace_id, rule.id, rule.updated_at_epoch_ms, payload_hash],
+        )?;
+        rules_applied += 1;
+    }
+
     Ok(PersonalSyncSummary {
         package_id: unpacked.manifest.package_id,
         salary_plan_updated,
         category_maps_applied,
         bills_applied,
+        receipts_applied,
+        rules_applied,
         duplicate_skipped,
         conflicts,
     })

@@ -37,6 +37,17 @@ import id.financeplus.mobile.ui.SettingsScreen
 import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
 import id.financeplus.mobile.bridge.uniffi.FfiBucketPacingItem
 import id.financeplus.mobile.bridge.uniffi.FfiBucketType
+import id.financeplus.mobile.bridge.uniffi.FfiDuplicateMatch
+import id.financeplus.mobile.bridge.uniffi.FfiExtractedReceipt
+import id.financeplus.mobile.bridge.uniffi.FfiFeeBreakdown
+import id.financeplus.mobile.bridge.uniffi.FfiFieldConfidenceScores
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptImpactPreview
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptLineItemDraft
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptMathStatus
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptServiceType
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptSource
+import id.financeplus.mobile.bridge.uniffi.FfiReceiptTxType
+import id.financeplus.mobile.ui.ReceiptReviewSheet
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiBurnRateStatus
 import id.financeplus.mobile.bridge.uniffi.FfiDailySpendPoint
@@ -216,5 +227,57 @@ class FinancePlusLayoutTest {
         composeRule.onNodeWithText("Lebih Rp 150.000", substring = true).assertIsDisplayed()
         list.performScrollToNode(hasText("Rekapan Bulanan & Tren 6 Bulan"))
         composeRule.onNodeWithText("Rekapan Bulanan & Tren 6 Bulan").assertIsDisplayed()
+    }
+
+    @Test
+    fun receiptReviewSheetShowsMathVerifiedDuplicateImpactAndSplitItems() {
+        val draft = FfiExtractedReceipt(
+            serviceType = FfiReceiptServiceType.GROCERY,
+            txType = FfiReceiptTxType.EXPENSE,
+            merchant = "Hypermart Karawaci",
+            orderId = "HM-101",
+            occurredDate = "2026-12-19",
+            occurredTime = "17:00",
+            paymentMethod = "QRIS",
+            routeSummary = "",
+            lineItems = listOf(
+                FfiReceiptLineItemDraft("Beras 5kg", 1000, 75_000, 0, 75_000, FfiBucketType.NEEDS, "6130"),
+                FfiReceiptLineItemDraft("Es Krim Magnum", 2000, 15_000, 0, 30_000, FfiBucketType.WANTS, "6140"),
+            ),
+            fees = FfiFeeBreakdown(105_000, 0, 0, 0, 0, 0, 0, 0),
+            grandTotalMinor = 105_000,
+            confidence = FfiFieldConfidenceScores(9500u, 9200u, 9200u, 9000u, 9280u),
+            mathStatus = FfiReceiptMathStatus.MATH_VERIFIED,
+            mathDeltaMinor = 0,
+            source = FfiReceiptSource.AI_ON_DEVICE,
+            rawTextRedacted = "Hypermart Karawaci",
+            detectedPiiCount = 1u,
+            defaultCategoryCode = "6130",
+            defaultBucket = FfiBucketType.NEEDS,
+            isEdcSlipOnly = false,
+        )
+        val review = ActiveReceiptReview(
+            queueId = "q1",
+            draft = draft,
+            duplicate = FfiDuplicateMatch("r0", "ID pesanan sama: HM-101", "Hypermart Karawaci", 105_000, "2026-12-19"),
+            impact = FfiReceiptImpactPreview(FfiBucketType.NEEDS, 4000, 4210, 120_000, 111_250, 9000, 9500, false, false, emptyList()),
+            splitMixedBasket = true,
+        )
+        composeRule.setContent {
+            FinancePlusTheme(themeMode = ThemeMode.LIGHT) {
+                ReceiptReviewSheet(
+                    state = FinanceUiState(),
+                    review = review,
+                    onUpdateDraft = { _, _ -> },
+                    onEnhanceCloud = {},
+                    onConfirm = { _, _, _, _, _ -> },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("MATH_VERIFIED").assertIsDisplayed()
+        composeRule.onNodeWithText("Peringatan kemungkinan duplikat").assertIsDisplayed()
+        composeRule.onNodeWithText("Beras 5kg", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Es Krim Magnum", substring = true).performScrollTo().assertIsDisplayed()
     }
 }
