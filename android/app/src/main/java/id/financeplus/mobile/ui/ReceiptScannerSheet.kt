@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
@@ -89,7 +95,10 @@ fun ReceiptScannerDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
                     FilterChip(
                         selected = !multiShotMode,
@@ -121,7 +130,10 @@ fun ReceiptScannerDialog(
                 }
                 AndroidView(
                     factory = { ctx: Context ->
-                        val previewView = PreviewView(ctx)
+                        val previewView = PreviewView(ctx).apply {
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                        }
                         val future = ProcessCameraProvider.getInstance(ctx)
                         future.addListener(
                             {
@@ -145,7 +157,11 @@ fun ReceiptScannerDialog(
                         )
                         previewView
                     },
-                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black),
                 )
                 Text(
                     if (multiShotMode) {

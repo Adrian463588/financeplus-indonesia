@@ -119,7 +119,7 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(initialSharedUris, state.workspace?.id) {
                 if (initialSharedUris.isNotEmpty() && state.workspace != null) {
                     viewModel.ingestReceiptUris(this@MainActivity, initialSharedUris, FfiReceiptSource.OS_SHARE)
-                    intent?.action = Intent.ACTION_MAIN
+                    setIntent(sanitizedMainIntent(intent))
                 }
             }
             val isDark = when (state.prefs.themeMode) {
@@ -164,17 +164,24 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         val uris = extractSharedUris(intent)
+        setIntent(sanitizedMainIntent(intent))
         if (uris.isNotEmpty()) {
             viewModel.ingestReceiptUris(this, uris, FfiReceiptSource.OS_SHARE)
         }
     }
 
+    private fun sanitizedMainIntent(source: Intent?): Intent =
+        Intent(source ?: Intent()).apply {
+            action = Intent.ACTION_MAIN
+            clipData = null
+            removeExtra(Intent.EXTRA_STREAM)
+        }
+
     @Suppress("DEPRECATION")
     private fun extractSharedUris(intent: Intent?): List<Uri> {
         if (intent == null) return emptyList()
-        return when (intent.action) {
+        val fromExtras = when (intent.action) {
             Intent.ACTION_SEND -> {
                 val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -193,6 +200,13 @@ class MainActivity : FragmentActivity() {
             }
             else -> emptyList()
         }
+        if (fromExtras.isNotEmpty()) return fromExtras
+        val clip = intent.clipData ?: return emptyList()
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) {
+            return emptyList()
+        }
+        return (0 until clip.itemCount.coerceAtMost(10))
+            .mapNotNull { clip.getItemAt(it).uri }
     }
 }
 
@@ -479,6 +493,7 @@ private fun FinancePlusAppRoot(
                     state.errorMessage?.let { err ->
                         ErrorBanner(
                             message = err,
+                            onDismiss = viewModel::clearError,
                             modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
                         )
                     }

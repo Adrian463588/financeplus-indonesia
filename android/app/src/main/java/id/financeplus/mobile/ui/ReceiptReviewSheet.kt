@@ -161,13 +161,13 @@ fun ReceiptReviewSheet(
                         icon = Icons.Outlined.CheckCircleOutline,
                     )
                     FfiReceiptMathStatus.ROUNDING_ADJUSTED -> StatusPill(
-                        label = "Pembulatan Rp ${review.draft.mathDeltaMinor}",
+                        label = "Pembulatan ${formatIdrMinor(review.draft.mathDeltaMinor)}",
                         containerColor = semantic.warningContainer,
                         contentColor = semantic.warning,
                         icon = Icons.Outlined.WarningAmber,
                     )
                     FfiReceiptMathStatus.NEEDS_REVIEW -> StatusPill(
-                        label = if (review.draft.mathDeltaMinor > 0) "Selisih Rp ${review.draft.mathDeltaMinor}" else "Perlu Tinjau",
+                        label = if (review.draft.mathDeltaMinor > 0) "Selisih ${formatIdrMinor(review.draft.mathDeltaMinor)}" else "Perlu Tinjau",
                         containerColor = semantic.expenseContainer,
                         contentColor = semantic.expense,
                         icon = Icons.Outlined.ErrorOutline,

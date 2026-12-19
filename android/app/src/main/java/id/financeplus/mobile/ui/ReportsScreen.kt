@@ -368,8 +368,13 @@ fun ReportsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(card.title, style = MaterialTheme.typography.titleSmall)
+                                val displaySummary = remember(card.summary) {
+                                    Regex("""BRI (\d+) bps""").replace(card.summary) { m ->
+                                        "laju ${bpsPercentLabel(m.groupValues[1].toLongOrNull())}"
+                                    }
+                                }
                                 Text(
-                                    if (hidden) "Buka mode nominal terlihat untuk melihat rincian angka." else card.summary,
+                                    if (hidden) "Buka mode nominal terlihat untuk melihat rincian angka." else displaySummary,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Row(

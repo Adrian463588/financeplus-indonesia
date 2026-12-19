@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Visibility
@@ -321,6 +324,7 @@ fun TransactionListItem(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> PeriodSelector(
     options: List<Pair<T, String>>,
@@ -328,34 +332,54 @@ fun <T> PeriodSelector(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-    ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            FilterChip(
-                selected = isSelected,
-                onClick = { onSelect(value) },
-                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-                shape = MaterialTheme.shapes.small,
-                border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                label = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
+    val fontScale = LocalDensity.current.fontScale
+    if (fontScale >= 1.5f) {
+        FlowRow(
+            modifier = modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+        ) {
+            PeriodSelectorChips(options, selected, onSelect)
         }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        ) {
+            PeriodSelectorChips(options, selected, onSelect)
+        }
+    }
+}
+
+@Composable
+private fun <T> PeriodSelectorChips(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    options.forEach { (value, label) ->
+        val isSelected = value == selected
+        FilterChip(
+            selected = isSelected,
+            onClick = { onSelect(value) },
+            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+            shape = MaterialTheme.shapes.small,
+            border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = FilterChipDefaults.filterChipColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+            label = {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+        )
     }
 }
 
@@ -628,6 +652,7 @@ fun EmptyStateCard(
 fun ErrorBanner(
     message: String,
     onRetry: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -653,6 +678,17 @@ fun ErrorBanner(
                     modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                 ) {
                     Text("Coba lagi")
+                }
+            }
+            if (onDismiss != null) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(AppSpacing.minTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Tutup pesan error",
+                    )
                 }
             }
         }

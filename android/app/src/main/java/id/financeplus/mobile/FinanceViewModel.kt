@@ -447,7 +447,11 @@ class FinanceViewModel(
                     }
                 }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.message ?: "Gagal memproses struk") }
+                val friendly = when (err) {
+                    is SecurityException -> "Izin baca berkas tidak tersedia. Buka gambar dari Galeri melalui tombol Scan AI."
+                    else -> err.message ?: "Gagal memproses struk"
+                }
+                _uiState.update { it.copy(errorMessage = friendly) }
             }
             _uiState.update { it.copy(isExtractingReceipt = false) }
         }

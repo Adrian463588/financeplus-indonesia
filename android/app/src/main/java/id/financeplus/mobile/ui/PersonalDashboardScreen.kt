@@ -136,27 +136,53 @@ fun PersonalHomeScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-            ) {
-                Button(
-                    onClick = onOpenQuickEntry,
-                    modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
-                    shape = MaterialTheme.shapes.small,
+            if (fontScale >= 1.5f) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null)
-                    Spacer(Modifier.width(AppSpacing.xs))
-                    Text("Catat transaksi")
+                    Button(
+                        onClick = onOpenQuickEntry,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null)
+                        Spacer(Modifier.width(AppSpacing.xs))
+                        Text("Catat transaksi")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenReceiptScanner,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
+                        Spacer(Modifier.width(AppSpacing.xs))
+                        Text("Scan AI")
+                    }
                 }
-                OutlinedButton(
-                    onClick = onOpenReceiptScanner,
-                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    shape = MaterialTheme.shapes.small,
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 ) {
-                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
-                    Spacer(Modifier.width(AppSpacing.xs))
-                    Text("Scan AI")
+                    Button(
+                        onClick = onOpenQuickEntry,
+                        modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null)
+                        Spacer(Modifier.width(AppSpacing.xs))
+                        Text("Catat transaksi")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenReceiptScanner,
+                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
+                        Spacer(Modifier.width(AppSpacing.xs))
+                        Text("Scan AI")
+                    }
                 }
             }
         }
@@ -317,19 +343,20 @@ fun PersonalHomeScreen(
                                     color = if (ef.isFunded) semantic.income else MaterialTheme.colorScheme.primary,
                                 )
                             }
+                            val showSplitBtn = !pa.paydaySplitExecuted && (sum.emergencyBudgetMinor > 0L || sum.investmentBudgetMinor > 0L)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs),
                                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                             ) {
-                                if (!pa.paydaySplitExecuted && (sum.emergencyBudgetMinor > 0L || sum.investmentBudgetMinor > 0L)) {
+                                if (showSplitBtn) {
                                     Button(
                                         onClick = onExecutePaydaySplit,
-                                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                                        modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
                                     ) { Text("Eksekusi Split Gajian") }
                                 }
                                 OutlinedButton(
                                     onClick = onOpenSalarySetup,
-                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                                    modifier = Modifier.weight(if (showSplitBtn) 0.9f else 1f).heightIn(min = AppSpacing.minTouchTarget),
                                 ) { Text("Ubah Split") }
                             }
                         }
