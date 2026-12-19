@@ -213,7 +213,7 @@ fun SalarySetupSheet(
                             verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                         ) {
                             Text(
-                                "Simulasi Distribusi (Hamilton · presisi penuh)",
+                                "Pratinjau Distribusi",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )

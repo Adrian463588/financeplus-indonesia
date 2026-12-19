@@ -68,7 +68,6 @@ import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.CurrencyAmountField
 import id.financeplus.mobile.core.designsystem.ErrorBanner
 import id.financeplus.mobile.core.designsystem.PrimaryActionButton
-import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 import java.time.LocalDate
 import java.util.UUID
@@ -84,7 +83,7 @@ fun QuickEntrySheet(
     onConfirmOcrEvidence: (evidenceId: String, vendor: String, ref: String, date: String, total: Long) -> Unit,
     onVoiceEntry: () -> Unit = {},
     onClearVoiceDraft: () -> Unit = {},
-    opportunityCostFv: (Long) -> Long = { 0L },
+    @Suppress("UNUSED_PARAMETER") opportunityCostFv: (Long) -> Long = { 0L },
     onSubmit: (
         kind: FfiQuickEntryKind,
         localDate: String,
@@ -360,26 +359,6 @@ fun QuickEntrySheet(
                         modifier = Modifier.size(AppSpacing.minTouchTarget),
                     ) {
                         Icon(Icons.Outlined.Mic, contentDescription = "Catat lewat suara")
-                    }
-                }
-
-                val enteredMinor = parseRupiahDigits(amountDigits) ?: 0L
-                val isWants = bucketOverride == FfiBucketType.WANTS || categoryCode == "6140"
-                if (kind == FfiQuickEntryKind.EXPENSE && isWants && enteredMinor >= 100_000L && state.prefs.showOpportunityCostNudges) {
-                    val fv10 = opportunityCostFv(enteredMinor)
-                    if (fv10 > enteredMinor) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                text = "Biaya peluang: diinvestasikan 7%/thn selama 10 thn ≈ ${formatIdrMinor(fv10)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
-                            )
-                        }
                     }
                 }
 

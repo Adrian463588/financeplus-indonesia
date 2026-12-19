@@ -555,6 +555,10 @@ fun TransferDataScreen(
         Button(
             onClick = { onExportFplus(passphrase) },
             enabled = passphrase.length >= 6 && !state.isBusy,
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
             modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) {
             Icon(Icons.Outlined.Download, contentDescription = null)
@@ -565,6 +569,9 @@ fun TransferDataScreen(
         OutlinedButton(
             onClick = { onImportFplus(passphrase) },
             enabled = passphrase.length >= 6 && !state.isBusy,
+            colors = ButtonDefaults.outlinedButtonColors(
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
             modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
         ) {
             Icon(Icons.Outlined.UploadFile, contentDescription = null)

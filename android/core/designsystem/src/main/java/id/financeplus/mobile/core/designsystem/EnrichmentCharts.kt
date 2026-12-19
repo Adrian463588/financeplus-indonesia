@@ -1,16 +1,25 @@
 package id.financeplus.mobile.core.designsystem
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -22,6 +31,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 data class ParetoBarData(
@@ -49,18 +60,18 @@ fun ParetoComboChart(
         return
     }
     val semantic = LocalFinanceSemanticColors.current
-    val vitalColor = semantic.expense
+    val topColor = semantic.expense
     val otherColor = MaterialTheme.colorScheme.primary
     val lineColor = MaterialTheme.colorScheme.onSurface
     val thresholdColor = semantic.warning
     val maxAmt = entries.maxOf { it.amountMinor }.coerceAtLeast(1L)
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp)
-                .semantics { contentDescription = "Grafik kombo Pareto 80/20" }
+                .height(160.dp)
+                .semantics { contentDescription = "Grafik analisis pengeluaran 80/20" }
                 .pointerInput(entries, selectedKey) {
                     detectTapGestures { offset ->
                         val bw = size.width / entries.size.coerceAtLeast(1)
@@ -73,33 +84,33 @@ fun ParetoComboChart(
             val w = size.width
             val h = size.height
             val padTop = 12f
-            val padBottom = 14f
+            val padBottom = 10f
             val chartH = h - padTop - padBottom
             val bw = w / entries.size
 
-            // 80% dashed threshold
+            // 80% dashed benchmark line
             val y80 = padTop + chartH * 0.2f
             drawLine(
                 color = thresholdColor,
                 start = Offset(0f, y80),
                 end = Offset(w, y80),
-                strokeWidth = 2.5f,
+                strokeWidth = 2.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
             )
 
             val path = Path()
             entries.forEachIndexed { idx, e ->
-                val barW = minOf(bw * 0.62f, 120f)
+                val barW = minOf(bw * 0.56f, 96f)
                 val left = idx * bw + (bw - barW) / 2f
                 val bh = (e.amountMinor.toFloat() / maxAmt.toFloat()) * chartH
                 val top = padTop + chartH - bh
-                val baseColor = if (e.isVitalFew) vitalColor else otherColor
-                val alpha = if (selectedKey != null && selectedKey != e.key) 0.32f else 0.9f
+                val baseColor = if (e.isVitalFew) topColor else otherColor
+                val alpha = if (selectedKey != null && selectedKey != e.key) 0.3f else 0.92f
                 drawRoundRect(
                     color = baseColor.copy(alpha = alpha),
                     topLeft = Offset(left, top),
                     size = Size(barW, bh.coerceAtLeast(4f)),
-                    cornerRadius = CornerRadius(6f, 6f),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                 )
                 val cx = idx * bw + bw / 2f
                 val cy = padTop + chartH * (1f - (e.cumulativeBps / 10000f).coerceIn(0f, 1f))
@@ -108,24 +119,77 @@ fun ParetoComboChart(
             drawPath(
                 path = path,
                 color = lineColor,
-                style = Stroke(width = 4f, cap = StrokeCap.Round),
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
             entries.forEachIndexed { idx, e ->
                 val cx = idx * bw + bw / 2f
                 val cy = padTop + chartH * (1f - (e.cumulativeBps / 10000f).coerceIn(0f, 1f))
-                drawCircle(color = lineColor, radius = 5.5f, center = Offset(cx, cy))
+                drawCircle(color = lineColor, radius = 4.dp.toPx(), center = Offset(cx, cy))
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            entries.take(5).forEach { e ->
+
+        // Numbered axis indices — zero label overlap at any font scale
+        Row(modifier = Modifier.fillMaxWidth()) {
+            entries.forEachIndexed { idx, e ->
                 Text(
-                    text = if (hideValues) e.label.take(6) else "${e.label.take(7)} ${bpsPercentLabel(e.cumulativeBps)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (e.isVitalFew) semantic.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "${idx + 1}",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (selectedKey == e.key) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    color = if (e.isVitalFew) topColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
                 )
+            }
+        }
+
+        // Clean vertical ranked legend with horizontal bars
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            entries.forEachIndexed { idx, e ->
+                val isSelected = selectedKey == e.key
+                val accent = if (e.isVitalFew) topColor else otherColor
+                val barFrac = (e.amountMinor.toFloat() / maxAmt.toFloat()).coerceIn(0f, 1f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
+                        .clickable { onSelect(if (isSelected) null else e.key) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .background(accent.copy(alpha = 0.14f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${idx + 1}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = accent,
+                            )
+                        }
+                        Text(
+                            text = e.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (hideValues) "Rp •••" else "${formatIdrMinor(e.amountMinor)} · ${bpsPercentLabel(e.cumulativeBps)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!hideValues) {
+                        FinanceProgress(progress = barFrac, color = accent, animate = false)
+                    }
+                }
             }
         }
     }
@@ -155,7 +219,7 @@ fun CashflowRunwayChart(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(140.dp)
             .semantics { contentDescription = "Grafik proyeksi arus kas 90 hari" },
     ) {
         val w = size.width
@@ -204,7 +268,7 @@ fun MonteCarloFanChart(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(140.dp)
             .semantics { contentDescription = "Pita proyeksi Monte Carlo P10 P50 P90" },
     ) {
         val w = size.width

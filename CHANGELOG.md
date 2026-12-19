@@ -2,6 +2,18 @@
 
 All notable changes to **Finance Plus Indonesia** are documented in this file.
 
+## [1.0.0] — 2026-12-19
+
+### Changed
+- **Android UI/UX Redesign & Simplification (`v1.0.0`, `versionCode 8`):**
+  - Token palette refreshed (`#F8FAFC` canvas, `#FFFFFF` surface, `#1B5E43` primary, `#E8F3EE` subtle, `#0F172A` primary text, `#475569` secondary text, `#B91C1C` expense) and hardened to **WCAG 2.2 AA** (`outline` `#94A3B8` → `#64748B` at `4.76:1`, `income` `#15803D` → `#166534` at `6.28:1` on `incomeContainer`, disabled backup/sync controls `#475569` on `#E2E8F0` at `6.15:1`).
+  - **Beranda:** Simplified `Sisa Anggaran Harian` card (removed alarmist warning pills and projection clutter), balanced `+ Catat Transaksi` / `Scan Struk` actions, capped recent transactions to 3 rows, fixed `Anggaran Terpakai` spacing.
+  - **Anggaran:** Compact salary allocation header, capped monthly budgets to 3 with `Lihat Semua`, `+ Buat Target` empty state, merged `Utang & Tagihan` (fixed missing `state.debts` rendering and hid zero-balance liabilities).
+  - **Laporan:** Consistent 1-decimal `Rasio Tabungan` (`bpsPercentLabel`), stacked `Kategori` / `Akun` filter pills (safe at `2.0x` font scale), static 100% wealth buckets removed from pacing timeline, normalized 2-bar `Tren 6 Bulan` (`Jul–Des` + `Skala maks`), simplified `Ringkasan 80/20` (top 3 horizontal bars), removed `Coach Keuangan` banner and inline 6-button export grid → consolidated into **`Ekspor Laporan & Cadangan`** bottom sheet without version-number leakage (`v4`/`v2–v4`).
+  - **Lab Kekayaan (`WealthLabDialog`):** Streamlined to 2 tabs (`Analisis 80/20`, `Aset & Utang`); `ParetoComboChart` redesigned with numbered bars (`1–5`) and vertical ranked legend; `Kebijakan Amplop` overlap fixed (header + switch stacked above full-width `Reset | Carry+ | Carry± | Sweep` control); removed 90-day runway, Monte Carlo chart, gold rebalance nag, QIF button, and 10-year opportunity cost toggle; conditional `Avalanche vs Snowball` when active debts `>= 2`.
+  - **Tinjau Struk, Gaji & Pengaturan:** Raw enum `"MATH_VERIFIED"` → `"Total Cocok"`, hardcoded `Color(0xFF18794E)` → `semantic.income`, `"Hamilton"` label removed from `SalarySetupSheet`, `SettingsScreen` upgraded with `+ Tambah Ruang Kerja` and 2-segment `Offline Saja | Hybrid Opt-In`.
+- **Desktop Windows (`v1.0.0`):** Rebuilt release binary, NSIS installer (`.exe`), portable bundle (`.zip`), and refreshed 6 menu screenshots displaying `v1.0.0`.
+
 ## [0.6.0] — 2026-12-19
 
 ### Added

@@ -155,7 +155,7 @@ fun ReceiptReviewSheet(
             ) {
                 when (review.draft.mathStatus) {
                     FfiReceiptMathStatus.MATH_VERIFIED -> StatusPill(
-                        label = "MATH_VERIFIED",
+                        label = "Total Cocok",
                         containerColor = semantic.incomeContainer,
                         contentColor = semantic.income,
                         icon = Icons.Outlined.CheckCircleOutline,
@@ -295,7 +295,7 @@ fun ReceiptReviewSheet(
                                 ),
                             ) {
                                 drawRect(
-                                    color = Color(0xFF18794E),
+                                    color = semantic.income,
                                     topLeft = Offset(box.left * size.width, box.top * size.height),
                                     size = Size((box.right - box.left) * size.width, (box.bottom - box.top) * size.height),
                                     style = Stroke(width = 3.dp.toPx()),

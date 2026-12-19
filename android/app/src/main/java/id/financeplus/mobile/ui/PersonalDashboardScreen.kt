@@ -20,10 +20,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.DocumentScanner
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
-import id.financeplus.mobile.bridge.uniffi.FfiBurnRateStatus
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
@@ -53,8 +49,6 @@ import id.financeplus.mobile.core.designsystem.FinancialBalanceCard
 import id.financeplus.mobile.core.designsystem.FinancialSummaryCard
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
 import id.financeplus.mobile.core.designsystem.PeriodSelector
-import id.financeplus.mobile.core.designsystem.StatusPill
-import id.financeplus.mobile.core.designsystem.bpsPercentLabel
 import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import id.financeplus.mobile.core.designsystem.formatIndonesianPeriod
@@ -148,7 +142,7 @@ fun PersonalHomeScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.width(AppSpacing.xs))
-                        Text("Catat transaksi")
+                        Text("Catat Transaksi")
                     }
                     OutlinedButton(
                         onClick = onOpenReceiptScanner,
@@ -157,7 +151,7 @@ fun PersonalHomeScreen(
                     ) {
                         Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
                         Spacer(Modifier.width(AppSpacing.xs))
-                        Text("Scan AI")
+                        Text("Scan Struk")
                     }
                 }
             } else {
@@ -167,12 +161,12 @@ fun PersonalHomeScreen(
                 ) {
                     Button(
                         onClick = onOpenQuickEntry,
-                        modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
+                        modifier = Modifier.weight(1.5f).heightIn(min = AppSpacing.minTouchTarget),
                         shape = MaterialTheme.shapes.small,
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.width(AppSpacing.xs))
-                        Text("Catat transaksi")
+                        Text("Catat Transaksi")
                     }
                     OutlinedButton(
                         onClick = onOpenReceiptScanner,
@@ -181,7 +175,7 @@ fun PersonalHomeScreen(
                     ) {
                         Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
                         Spacer(Modifier.width(AppSpacing.xs))
-                        Text("Scan AI")
+                        Text("Scan Struk")
                     }
                 }
             }
@@ -271,11 +265,10 @@ fun PersonalHomeScreen(
         state.personalAnalytics?.let { pa ->
             item {
                 val sum = pa.summary
-                val ef = pa.emergencyFund
-                val (briBg, briFg, briText) = when (sum.burnRateStatus) {
-                    FfiBurnRateStatus.ON_TRACK -> Triple(semantic.incomeContainer, semantic.income, "Hemat")
-                    FfiBurnRateStatus.ON_PACE -> Triple(semantic.warningContainer, semantic.warning, "Sesuai ritme")
-                    FfiBurnRateStatus.OVERSPENDING -> Triple(semantic.expenseContainer, semantic.expense, "Waspada")
+                val usedPct = if (sum.livingBudgetMinor > 0L) {
+                    ((sum.livingCostMinor * 100L) / sum.livingBudgetMinor).coerceAtLeast(0L)
+                } else {
+                    0L
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -283,82 +276,51 @@ fun PersonalHomeScreen(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(AppSpacing.md),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (pa.plan == null) "Alokasi Gaji Belum Diatur" else "Aman Dibelanjakan Hari Ini",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                if (pa.plan != null) {
-                                    Text(
-                                        text = if (hidden) "Rp •••••••" else "${formatIdrMinor(sum.dailySafeToSpendMinor)}/hari",
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                    )
-                                }
-                            }
-                            if (pa.plan != null) {
-                                val briIcon = when (sum.burnRateStatus) {
-                                    FfiBurnRateStatus.ON_TRACK -> Icons.Outlined.CheckCircleOutline
-                                    FfiBurnRateStatus.ON_PACE -> Icons.Outlined.PendingActions
-                                    FfiBurnRateStatus.OVERSPENDING -> Icons.Outlined.ErrorOutline
-                                }
-                                StatusPill(
-                                    label = "$briText${sum.burnRateBps?.let { " · ${bpsPercentLabel(it)}" } ?: ""}",
-                                    icon = briIcon,
-                                    containerColor = briBg,
-                                    contentColor = briFg,
-                                )
-                            } else {
-                                TextButton(onClick = onOpenSalarySetup) { Text("Atur Gaji") }
-                            }
-                        }
-                        if (pa.plan != null && !hidden) {
                             Text(
-                                text = "Biaya hidup ${formatIdrMinor(sum.livingCostMinor)} (Kebutuhan ${formatIdrMinor(sum.needsSpentMinor)}) · Tabungan & Investasi terpisah",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                text = if (pa.plan == null) "Rencana Gaji Belum Diatur" else "Sisa Anggaran Harian",
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (ef.targetMinor > 0L) {
-                                val cov = ef.monthsCoveredTenths?.let { "${it / 10},${it % 10}" } ?: "0,0"
-                                val eta = when {
-                                    ef.isFunded -> "Tercapai · disarankan alihkan % ke Investasi"
-                                    ef.estimatedMonthsToFull != null -> "Est. ${ef.estimatedMonthsToFull} bln lagi"
-                                    else -> ""
-                                }
+                            if (pa.plan != null) {
                                 Text(
-                                    text = "Dana Darurat: $cov / ${ef.multiplierMonths} bln${if (eta.isNotBlank()) " · $eta" else ""}",
+                                    text = if (hidden) "Rp ••••••" else formatIdrMinor(sum.dailySafeToSpendMinor),
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (hidden) {
+                                        "Sisa ${pa.cycle.remainingDays} hari"
+                                    } else {
+                                        "Sisa ${pa.cycle.remainingDays} hari · Biaya hidup terpakai $usedPct%"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Text(
+                                    text = "Atur gaji untuk melihat sisa anggaran harian.",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (ef.isFunded) semantic.income else MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            val showSplitBtn = !pa.paydaySplitExecuted && (sum.emergencyBudgetMinor > 0L || sum.investmentBudgetMinor > 0L)
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs),
-                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                            ) {
-                                if (showSplitBtn) {
-                                    Button(
-                                        onClick = onExecutePaydaySplit,
-                                        modifier = Modifier.weight(1.3f).heightIn(min = AppSpacing.minTouchTarget),
-                                    ) { Text("Eksekusi Split Gajian") }
-                                }
-                                OutlinedButton(
-                                    onClick = onOpenSalarySetup,
-                                    modifier = Modifier.weight(if (showSplitBtn) 0.9f else 1f).heightIn(min = AppSpacing.minTouchTarget),
-                                ) { Text("Ubah Split") }
-                            }
+                        }
+                        if (pa.plan == null) {
+                            TextButton(
+                                onClick = onOpenSalarySetup,
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                            ) { Text("Atur Gaji") }
                         }
                     }
                 }
@@ -383,13 +345,14 @@ fun PersonalHomeScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Anggaran Terpakai (${state.budgets.size} kategori)",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = if (hidden) "Rp •••" else "${formatIdrMinor(totalSpent)} / ${formatIdrMinor(totalLimit)}",
@@ -434,7 +397,7 @@ fun PersonalHomeScreen(
                 )
             }
         } else {
-            items(state.journals.take(5), key = { it.id }) { entry ->
+            items(state.journals.take(3), key = { it.id }) { entry ->
                 JournalListRow(
                     journal = entry,
                     accounts = accounts,

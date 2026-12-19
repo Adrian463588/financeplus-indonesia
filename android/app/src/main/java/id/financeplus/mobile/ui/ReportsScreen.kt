@@ -1,5 +1,6 @@
 package id.financeplus.mobile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,27 +8,32 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.TextButton
-import id.financeplus.mobile.bridge.uniffi.FfiAiInsightCard
-import id.financeplus.mobile.bridge.uniffi.FfiAiInsightSeverity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,11 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
 import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
+import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
@@ -90,9 +98,10 @@ fun ReportsScreen(
     val rep = state.report
     val hidden = state.prefs.hideBalances
     var donutByBucket by rememberSaveable { mutableStateOf(false) }
+    var showAccountRows by rememberSaveable { mutableStateOf(false) }
+    var showExportSheet by rememberSaveable { mutableStateOf(false) }
     var selectedSliceKey by remember { mutableStateOf<String?>(null) }
     var selectedDay by remember { mutableStateOf<DailyBarData?>(null) }
-    var inspectingInsight by remember { mutableStateOf<FfiAiInsightCard?>(null) }
     val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
 
     LazyColumn(
@@ -165,46 +174,79 @@ fun ReportsScreen(
                     FinanceMetricStrip(
                         listOf(
                             "Saldo Kas Akhir" to visibleIdr(rep.endingCashMinor, hidden),
-                            "Kekayaan Bersih" to visibleIdr(rep.netWorthMinor, hidden),
-                            "Rasio Tabungan" to if (hidden) "•••" else savingsRateLabel(rep.savingsRateBps),
+                            "Rasio Tabungan" to if (hidden) "•••" else bpsPercentLabel(rep.savingsRateBps),
                         ),
                     )
                 }
             }
 
             item {
-                Text("Rincian Akun & Kategori", style = MaterialTheme.typography.titleMedium)
-            }
-            items(rep.rows.filter { it.periodDebitMinor != 0L || it.periodCreditMinor != 0L || it.endingBalanceMinor != 0L }) { row ->
-                val marker = when (row.kind) {
-                    FfiAccountKind.EXPENSE -> semantic.expense
-                    FfiAccountKind.REVENUE -> semantic.income
-                    else -> MaterialTheme.colorScheme.outline
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
-                ) {
-                    Box(Modifier.size(8.dp).background(marker, CircleShape))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(row.accountName, style = MaterialTheme.typography.titleSmall)
-                        if (!hidden && row.netFlowMinor != row.endingBalanceMinor) {
-                            Text(
-                                "Arus periode · ${visibleIdr(row.netFlowMinor, hidden)}",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    Text("Rincian Akun & Kategori", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                        FilterChip(
+                            selected = !showAccountRows,
+                            onClick = { showAccountRows = false },
+                            label = { Text("Kategori") },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        )
+                        FilterChip(
+                            selected = showAccountRows,
+                            onClick = { showAccountRows = true },
+                            label = { Text("Akun") },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        )
                     }
+                }
+            }
+            val breakdownRows = rep.rows.filter { row ->
+                val nonZero = row.periodDebitMinor != 0L || row.periodCreditMinor != 0L || row.endingBalanceMinor != 0L
+                val isCategory = row.kind == FfiAccountKind.EXPENSE || row.kind == FfiAccountKind.REVENUE
+                nonZero && if (showAccountRows) !isCategory else isCategory
+            }
+            if (breakdownRows.isEmpty()) {
+                item {
                     Text(
-                        visibleIdr(row.endingBalanceMinor, hidden),
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        modifier = Modifier.weight(0.72f),
-                        textAlign = TextAlign.End,
+                        text = if (showAccountRows) "Belum ada saldo akun aktif." else "Belum ada rincian kategori pada periode ini.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = AppSpacing.sm),
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            } else {
+                items(breakdownRows) { row ->
+                    val marker = when (row.kind) {
+                        FfiAccountKind.EXPENSE -> semantic.expense
+                        FfiAccountKind.REVENUE -> semantic.income
+                        else -> MaterialTheme.colorScheme.outline
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                    ) {
+                        Box(Modifier.size(8.dp).background(marker, CircleShape))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(row.accountName, style = MaterialTheme.typography.titleSmall)
+                            if (!hidden && row.netFlowMinor != row.endingBalanceMinor) {
+                                Text(
+                                    "Arus periode · ${visibleIdr(row.netFlowMinor, hidden)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Text(
+                            visibleIdr(row.endingBalanceMinor, hidden),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.weight(0.72f),
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
             }
         }
 
@@ -263,14 +305,17 @@ fun ReportsScreen(
                 }
             }
 
-            if (pa.bucketPacing.isNotEmpty() || pa.recurringBills.isNotEmpty()) {
+            val pacingBuckets = pa.bucketPacing.filter {
+                it.bucketType != FfiBucketType.EMERGENCY_FUND && it.bucketType != FfiBucketType.INVESTMENT
+            }
+            if (pacingBuckets.isNotEmpty() || pa.recurringBills.isNotEmpty()) {
                 item {
                     FinanceChartCard(
                         title = "Timeline Pacing & Tagihan",
                         subtitle = "Posisi pemakaian anggaran & jatuh tempo siklus ini",
                     ) {
                         BudgetGanttTimeline(
-                            buckets = pa.bucketPacing.map {
+                            buckets = pacingBuckets.map {
                                 GanttBucketBarData(
                                     key = it.bucketType.name,
                                     label = it.label,
@@ -334,63 +379,48 @@ fun ReportsScreen(
                         },
                         hideBalances = hidden,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                        OutlinedButton(
-                            onClick = onExportRecapCsv,
-                            modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                        ) { Text("Rekap CSV") }
-                        OutlinedButton(
-                            onClick = onExportRecapJson,
-                            modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                        ) { Text("Rekap JSON") }
-                    }
                 }
             }
         }
 
-        if (state.aiInsights.isNotEmpty()) {
+        state.paretoAnalysis?.takeIf { it.totalMinor > 0L && it.entries.isNotEmpty() }?.let { pareto ->
+            val topEntries = pareto.entries.take(3)
+            val topShareBps = ((topEntries.sumOf { it.amountMinor } * 10_000L) / pareto.totalMinor.coerceAtLeast(1L))
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text("Coach Keuangan (Data Pasti)", style = MaterialTheme.typography.titleMedium)
-                    state.aiInsights.forEach { card ->
-                        val bg = when (card.severity) {
-                            FfiAiInsightSeverity.GOOD -> semantic.incomeContainer
-                            FfiAiInsightSeverity.WARNING -> semantic.warningContainer
-                            FfiAiInsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceContainerLow
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = bg),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(card.title, style = MaterialTheme.typography.titleSmall)
-                                val displaySummary = remember(card.summary) {
-                                    Regex("""BRI (\d+) bps""").replace(card.summary) { m ->
-                                        "laju ${bpsPercentLabel(m.groupValues[1].toLongOrNull())}"
-                                    }
-                                }
-                                Text(
-                                    if (hidden) "Buka mode nominal terlihat untuk melihat rincian angka." else displaySummary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                FinanceChartCard(
+                    title = "Ringkasan 80/20",
+                    subtitle = "${topEntries.size} kategori utama = ${bpsPercentLabel(topShareBps)} pengeluaran",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                        topEntries.forEachIndexed { idx, entry ->
+                            val share = entry.amountMinor.toFloat() / pareto.totalMinor.coerceAtLeast(1L).toFloat()
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        "${card.primaryMetricLabel}: ${visibleIdr(card.primaryMetricMinor, hidden)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        "${idx + 1}. ${entry.label}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(onClick = { inspectingInsight = card }) {
-                                        Text("Angka Pasti")
-                                    }
+                                    Text(
+                                        visibleIdr(entry.amountMinor, hidden),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (!hidden) {
+                                    FinanceProgress(
+                                        progress = share,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        animate = false,
+                                    )
                                 }
                             }
                         }
@@ -400,80 +430,104 @@ fun ReportsScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Text("Ekspor & Sinkronisasi (.fplus v4)", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Button(
-                        onClick = onExportPdf,
-                        enabled = rep != null,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor PDF") }
-                    OutlinedButton(
-                        onClick = onExportReportCsv,
-                        enabled = rep != null,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("CSV Ringkas") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    OutlinedButton(
-                        onClick = onExportLedgerCsv,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("CSV Transaksi") }
-                    OutlinedButton(
-                        onClick = onExportFplus,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Buku .fplus") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    OutlinedButton(
-                        onClick = onExportSyncV2,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor Sync v4") }
-                    OutlinedButton(
-                        onClick = onImportSyncV2,
-                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Impor Sync v2–v4") }
+            Surface(
+                onClick = onOpenWealthLab,
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(AppSpacing.screen),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Lab Kekayaan", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Analisis 80/20, aset, amplop & utang",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
 
         item {
-            FinancePanel {
-                Text("Lab Kekayaan & Pareto 80/20", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Buka analisis Vital Few, kebijakan roll-over amplop, komparator Avalanche vs Snowball, proyeksi 90 hari & Monte Carlo, serta ekspor QIF.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(
-                    onClick = onOpenWealthLab,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
-                ) { Text("Buka Lab Kekayaan") }
+            OutlinedButton(
+                onClick = { showExportSheet = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                Spacer(Modifier.width(AppSpacing.xs))
+                Text("Ekspor Laporan & Cadangan")
             }
         }
     }
 
-    inspectingInsight?.let { card ->
-        AlertDialog(
-            onDismissRequest = { inspectingInsight = null },
-            title = { Text(card.title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                    Text(
-                        "Seluruh angka dihitung deterministik dari SQLite lokal (tanpa kalkulasi LLM).",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        if (hidden) "Nominal disembunyikan." else card.factsJson,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+    if (showExportSheet) {
+        val exportSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showExportSheet = false }, sheetState = exportSheetState) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Ekspor Laporan & Cadangan", style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { showExportSheet = false }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Tutup")
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { inspectingInsight = null }) { Text("Tutup") }
-            },
-        )
+                ExportOptionRow("Ekspor PDF", "Laporan ringkas siap cetak", enabled = rep != null) {
+                    showExportSheet = false
+                    onExportPdf()
+                }
+                ExportOptionRow("CSV Ringkas", "Ringkasan per akun & kategori", enabled = rep != null) {
+                    showExportSheet = false
+                    onExportReportCsv()
+                }
+                ExportOptionRow("CSV Transaksi", "Seluruh baris jurnal periode") {
+                    showExportSheet = false
+                    onExportLedgerCsv()
+                }
+                ExportOptionRow("Rekap Bulanan CSV", "Ringkasan tren & biaya hidup") {
+                    showExportSheet = false
+                    onExportRecapCsv()
+                }
+                ExportOptionRow("Rekap Bulanan JSON", "Format terstruktur untuk olah data") {
+                    showExportSheet = false
+                    onExportRecapJson()
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = AppSpacing.xs))
+                ExportOptionRow("Buku Cadangan (.fplus)", "Arsip lokal terenkripsi penuh") {
+                    showExportSheet = false
+                    onExportFplus()
+                }
+                ExportOptionRow("Ekspor Paket Sinkronisasi", "Paket lintas perangkat tanpa internet") {
+                    showExportSheet = false
+                    onExportSyncV2()
+                }
+                ExportOptionRow("Impor Paket Sinkronisasi", "Pulihkan atau gabungkan data dari berkas") {
+                    showExportSheet = false
+                    onImportSyncV2()
+                }
+            }
+        }
     }
 
     selectedDay?.let { day ->
@@ -505,6 +559,46 @@ fun ReportsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExportOptionRow(
+    title: String,
+    subtitle: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.sm, vertical = AppSpacing.sm),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -674,41 +674,54 @@ fun SixMonthTrendBarChart(
         return
     }
     val semantic = LocalFinanceSemanticColors.current
-    val incomeBarColor = MaterialTheme.colorScheme.tertiary
-    val maxVal = trends.maxOf { maxOf(it.incomeMinor, it.livingCostMinor, it.savedInvestedMinor) }.coerceAtLeast(1L)
+    val incomeBarColor = semantic.income
+    val maxVal = trends.maxOf { maxOf(it.incomeMinor, it.livingCostMinor) }.coerceAtLeast(1L)
+    val monthNames = arrayOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+        if (!hideBalances) {
+            Text(
+                text = "Skala maks: ${formatIdrMinor(maxVal)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(144.dp)
                 .semantics {
                     contentDescription = "Grafik tren ${trends.size} bulan terakhir"
                 },
         ) {
             val groupCount = trends.size.coerceAtLeast(1)
             val groupWidth = size.width / groupCount
-            val barW = (groupWidth * 0.22f).coerceAtMost(16.dp.toPx())
-            val gap = 3.dp.toPx()
-            val usableH = (size.height - 12.dp.toPx()).coerceAtLeast(10f)
-            val bottomY = size.height - 6.dp.toPx()
+            val barW = (groupWidth * 0.28f).coerceAtMost(18.dp.toPx())
+            val gap = 4.dp.toPx()
+            val usableH = (size.height - 16.dp.toPx()).coerceAtLeast(10f)
+            val bottomY = size.height - 4.dp.toPx()
 
+            drawLine(
+                color = Color(0xFFCBD5E1).copy(alpha = 0.6f),
+                start = Offset(0f, bottomY),
+                end = Offset(size.width, bottomY),
+                strokeWidth = 1.dp.toPx(),
+            )
             trends.forEachIndexed { idx, t ->
                 val centerX = groupWidth * idx + groupWidth / 2f
                 val values = listOf(
                     t.incomeMinor to incomeBarColor,
                     t.livingCostMinor to semantic.expense,
-                    t.savedInvestedMinor to semantic.income,
                 )
                 values.forEachIndexed { vIdx, (amt, col) ->
                     val frac = (amt.coerceAtLeast(0L).toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
-                    val h = (usableH * frac).coerceAtLeast(if (amt > 0) 4.dp.toPx() else 1.5.dp.toPx())
-                    val x = centerX - (barW * 1.5f + gap) + vIdx * (barW + gap)
+                    val h = (usableH * frac).coerceAtLeast(if (amt > 0) 4.dp.toPx() else 2.dp.toPx())
+                    val x = centerX - (barW + gap / 2f) + vIdx * (barW + gap)
                     drawRoundRect(
-                        color = if (amt == 0L) col.copy(alpha = 0.2f) else col,
+                        color = if (amt == 0L) col.copy(alpha = 0.16f) else col,
                         topLeft = Offset(x, bottomY - h),
                         size = Size(barW, h),
-                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
                     )
                 }
             }
@@ -718,8 +731,10 @@ fun SixMonthTrendBarChart(
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             trends.forEach { t ->
+                val mNum = t.label.takeLast(2).toIntOrNull()
+                val label = if (mNum != null && mNum in 1..12) monthNames[mNum - 1] else t.label.takeLast(3)
                 Text(
-                    text = t.label.takeLast(2),
+                    text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -729,9 +744,8 @@ fun SixMonthTrendBarChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            LegendDot(incomeBarColor, "Masuk")
-            LegendDot(semantic.expense, "Biaya Hidup")
-            LegendDot(semantic.income, if (hideBalances) "Tabungan" else "Tabungan/Inv")
+            LegendDot(incomeBarColor, "Pemasukan")
+            LegendDot(semantic.expense, "Pengeluaran")
         }
     }
 }

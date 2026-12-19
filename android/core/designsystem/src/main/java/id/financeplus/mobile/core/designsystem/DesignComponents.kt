@@ -363,17 +363,17 @@ private fun <T> PeriodSelectorChips(
             selected = isSelected,
             onClick = { onSelect(value) },
             modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
-            shape = MaterialTheme.shapes.small,
+            shape = CircleShape,
             border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.primary,
             ),
             label = {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
