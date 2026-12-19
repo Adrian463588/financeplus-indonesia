@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Aman Hari Ini"
+        android:text="@string/widget_safe_title"
         android:textColor="#506059"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -19,7 +19,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Buka app"
+        android:text="@string/widget_safe_default_amount"
         android:textColor="#215C46"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
         android:id="@+id/widget_safe_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Finance Plus"
+        android:text="@string/widget_safe_default_status"
         android:textColor="#18794E"
         android:textSize="11sp" />
 
@@ -45,7 +45,7 @@
             android:layout_weight="1"
             android:background="#215C46"
             android:gravity="center"
-            android:text="+ Catat"
+            android:text="@string/widget_btn_add"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -58,7 +58,7 @@
             android:layout_weight="1"
             android:background="#E0EFE7"
             android:gravity="center"
-            android:text="Scan AI"
+            android:text="@string/widget_btn_scan"
             android:textColor="#18231E"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -71,7 +71,7 @@
             android:layout_weight="1"
             android:background="#E0EFE7"
             android:gravity="center"
-            android:text="Suara"
+            android:text="@string/widget_btn_voice"
             android:textColor="#18231E"
             android:textSize="12sp"
             android:textStyle="bold" />

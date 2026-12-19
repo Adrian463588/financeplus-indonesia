@@ -111,6 +111,7 @@ class MainActivity : FragmentActivity() {
         val app = application as FinancePlusApplication
         FinanceViewModel.Factory(app.financeRepository, app.preferencesRepository)
     }
+    private val widgetActionState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +121,10 @@ class MainActivity : FragmentActivity() {
         }
         viewModel.refreshAiSettingsStatus(this)
         val initialSharedUris = extractSharedUris(intent)
+        if (isWidgetAction(intent?.action)) {
+            widgetActionState.value = intent.action
+            setIntent(sanitizedMainIntent(intent))
+        }
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             LaunchedEffect(initialSharedUris, state.workspace?.id) {
@@ -163,6 +168,8 @@ class MainActivity : FragmentActivity() {
                     activity = this,
                     state = state,
                     viewModel = viewModel,
+                    pendingWidgetAction = widgetActionState.value,
+                    onWidgetActionHandled = { widgetActionState.value = null },
                 )
             }
         }
@@ -171,11 +178,19 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val uris = extractSharedUris(intent)
+        val action = intent.action
         setIntent(sanitizedMainIntent(intent))
         if (uris.isNotEmpty()) {
             viewModel.ingestReceiptUris(this, uris, FfiReceiptSource.OS_SHARE)
+        } else if (isWidgetAction(action)) {
+            widgetActionState.value = action
         }
     }
+
+    private fun isWidgetAction(action: String?): Boolean =
+        action == FinanceWidgetStore.ACTION_QUICK_ADD ||
+            action == FinanceWidgetStore.ACTION_SCAN ||
+            action == FinanceWidgetStore.ACTION_VOICE
 
     private fun sanitizedMainIntent(source: Intent?): Intent =
         Intent(source ?: Intent()).apply {
@@ -221,6 +236,8 @@ private fun FinancePlusAppRoot(
     activity: FragmentActivity,
     state: FinanceUiState,
     viewModel: FinanceViewModel,
+    pendingWidgetAction: String? = null,
+    onWidgetActionHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -437,6 +454,21 @@ private fun FinancePlusAppRoot(
 
     val isBusiness = state.workspace.mode == FfiWorkspaceMode.BUSINESS
     val showNav = !showWallets && !showSettings
+
+    LaunchedEffect(pendingWidgetAction, isBusiness) {
+        val action = pendingWidgetAction ?: return@LaunchedEffect
+        if (!isBusiness) {
+            when (action) {
+                FinanceWidgetStore.ACTION_QUICK_ADD -> showQuickEntry = true
+                FinanceWidgetStore.ACTION_SCAN -> triggerOcrCapture()
+                FinanceWidgetStore.ACTION_VOICE -> {
+                    showQuickEntry = true
+                    launchVoice()
+                }
+            }
+        }
+        onWidgetActionHandled()
+    }
 
     BackHandler(enabled = showWallets || showSettings) {
         when {

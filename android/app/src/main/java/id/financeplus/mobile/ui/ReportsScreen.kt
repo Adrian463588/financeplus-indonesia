@@ -401,7 +401,7 @@ fun ReportsScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                Text("Ekspor & Sinkronisasi (.fplus v3)", style = MaterialTheme.typography.titleMedium)
+                Text("Ekspor & Sinkronisasi (.fplus v4)", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Button(
                         onClick = onExportPdf,
@@ -428,11 +428,11 @@ fun ReportsScreen(
                     OutlinedButton(
                         onClick = onExportSyncV2,
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Ekspor Sync v3") }
+                    ) { Text("Ekspor Sync v4") }
                     OutlinedButton(
                         onClick = onImportSyncV2,
                         modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
-                    ) { Text("Impor Sync v2/v3") }
+                    ) { Text("Impor Sync v2–v4") }
                 }
             }
         }

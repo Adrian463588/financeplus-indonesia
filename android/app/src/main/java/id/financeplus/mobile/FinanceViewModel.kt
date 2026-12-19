@@ -331,10 +331,10 @@ class FinanceViewModel(
         val wsId = _uiState.value.workspace?.id ?: return
         viewModelScope.launch {
             runAction {
-                val bytes = repo.exportPersonalSyncV3Fplus(wsId, passphrase, today)
+                val bytes = repo.exportPersonalSyncV4(wsId, passphrase, today)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v3")
+                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v4")
                 }
                 _uiState.update { it.copy(statusBanner = "Paket sinkron pribadi .fplus v3 tersimpan") }
             }

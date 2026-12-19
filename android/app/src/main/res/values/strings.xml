@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">FinancePlus Mobile</string>
+    <string name="widget_safe_title">Aman Hari Ini</string>
+    <string name="widget_safe_default_amount">Buka app</string>
+    <string name="widget_safe_default_status">Finance Plus</string>
+    <string name="widget_btn_add">+ Catat</string>
+    <string name="widget_btn_scan">Scan AI</string>
+    <string name="widget_btn_voice">Suara</string>
+    <string name="widget_needs_default">Kebutuhan 0%</string>
+    <string name="widget_wants_default">Keinginan 0%</string>
+    <string name="widget_ef_default">Dana Darurat: belum diatur</string>
+    <string name="widget_label_safe">Aman Hari Ini</string>
+    <string name="widget_label_envelope">Progres Amplop</string>
 </resources>

@@ -11,7 +11,7 @@
         android:id="@+id/widget_needs_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Kebutuhan 0%"
+        android:text="@string/widget_needs_default"
         android:textColor="#18231E"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Keinginan 0%"
+        android:text="@string/widget_wants_default"
         android:textColor="#18231E"
         android:textSize="12sp"
         android:textStyle="bold" />
@@ -49,7 +49,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Dana Darurat: belum diatur"
+        android:text="@string/widget_ef_default"
         android:textColor="#18794E"
         android:textSize="11sp" />
 </LinearLayout>

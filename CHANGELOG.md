@@ -2,7 +2,7 @@
 
 All notable changes to **Finance Plus Indonesia** are documented in this file.
 
-## [0.6.0-dev] — 2026-12-19 (`feat/ref-enrichment-m17-m20-w14-w16`)
+## [0.6.0] — 2026-12-19
 
 ### Added
 - **Phase 0 (Clean-Room Reference Audit):** `docs/REFERENCE_ANALYSIS_LEDGER.md` auditing `R01–R18` (15 reachable GitHub API, 1 search-only, 2 unavailable disclosed honestly) and `docs/golden-math-vectors.json`.
