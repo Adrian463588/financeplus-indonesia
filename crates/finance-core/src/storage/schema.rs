@@ -342,6 +342,105 @@ CREATE INDEX IF NOT EXISTS idx_alloc_bucket_plan ON allocation_bucket(plan_id, s
 PRAGMA user_version = 2;
 "#;
 
+const SCHEMA_V3_TABLES: &str = r#"
+CREATE TABLE IF NOT EXISTS receipts (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    evidence_id TEXT REFERENCES evidence(id) ON DELETE SET NULL,
+    order_id TEXT NOT NULL DEFAULT '',
+    phash_hex TEXT NOT NULL DEFAULT '',
+    merchant TEXT NOT NULL,
+    merchant_norm TEXT NOT NULL,
+    service_type TEXT NOT NULL CHECK(service_type IN ('ride_hailing','public_transit','food_delivery','dining','grocery','utility','other')),
+    tx_type TEXT NOT NULL CHECK(tx_type IN ('expense','wallet_topup','refund')),
+    source TEXT NOT NULL CHECK(source IN ('manual','ai_on_device','ai_cloud_hybrid','os_share')),
+    occurred_date TEXT NOT NULL,
+    occurred_time TEXT,
+    occurred_epoch_ms INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT '',
+    route_summary TEXT NOT NULL DEFAULT '',
+    subtotal_minor INTEGER NOT NULL DEFAULT 0,
+    tax_minor INTEGER NOT NULL DEFAULT 0,
+    service_fee_minor INTEGER NOT NULL DEFAULT 0,
+    delivery_fee_minor INTEGER NOT NULL DEFAULT 0,
+    platform_fee_minor INTEGER NOT NULL DEFAULT 0,
+    tip_minor INTEGER NOT NULL DEFAULT 0,
+    discount_minor INTEGER NOT NULL DEFAULT 0,
+    rounding_minor INTEGER NOT NULL DEFAULT 0,
+    grand_total_minor INTEGER NOT NULL,
+    math_status TEXT NOT NULL CHECK(math_status IN ('math_verified','rounding_adjusted','needs_review')),
+    math_delta_minor INTEGER NOT NULL DEFAULT 0,
+    confidence_bps INTEGER NOT NULL DEFAULT 0,
+    raw_text_redacted TEXT NOT NULL DEFAULT '',
+    journal_id TEXT REFERENCES journal(id) ON DELETE SET NULL,
+    created_at_epoch_ms INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS receipt_line_items (
+    id TEXT PRIMARY KEY,
+    receipt_id TEXT NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    line_no INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    qty_milli INTEGER NOT NULL DEFAULT 1000,
+    unit_price_minor INTEGER NOT NULL DEFAULT 0,
+    discount_minor INTEGER NOT NULL DEFAULT 0,
+    line_total_minor INTEGER NOT NULL,
+    bucket_type TEXT NOT NULL CHECK(bucket_type IN ('needs','wants','emergency_fund','investment','giving')),
+    account_code TEXT NOT NULL,
+    child_journal_id TEXT REFERENCES journal(id) ON DELETE SET NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS receipt_ingestion_queue (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    evidence_id TEXT REFERENCES evidence(id) ON DELETE SET NULL,
+    source TEXT NOT NULL CHECK(source IN ('manual','ai_on_device','ai_cloud_hybrid','os_share')),
+    status TEXT NOT NULL CHECK(status IN ('pending','extracting','ready_for_review','confirmed','failed')),
+    phash_hex TEXT NOT NULL DEFAULT '',
+    extracted_json TEXT NOT NULL DEFAULT '',
+    error_message TEXT NOT NULL DEFAULT '',
+    created_at_epoch_ms INTEGER NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS merchant_correction_rules (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    merchant_pattern TEXT NOT NULL DEFAULT '',
+    item_keyword TEXT NOT NULL DEFAULT '',
+    target_category_code TEXT NOT NULL,
+    target_bucket TEXT NOT NULL CHECK(target_bucket IN ('needs','wants','emergency_fund','investment','giving')),
+    hit_count INTEGER NOT NULL DEFAULT 1,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS ai_insight_snapshots (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    cycle_label TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('delivery_fee_leakage','commute_optimization','emergency_fund_drift','allocation_health')),
+    severity TEXT NOT NULL CHECK(severity IN ('good','info','warning')),
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    primary_metric_label TEXT NOT NULL,
+    primary_metric_minor INTEGER NOT NULL,
+    facts_json TEXT NOT NULL,
+    created_at_epoch_ms INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_receipts_ws_date ON receipts(workspace_id, occurred_date);
+CREATE INDEX IF NOT EXISTS idx_receipts_ws_order ON receipts(workspace_id, order_id);
+CREATE INDEX IF NOT EXISTS idx_rli_receipt ON receipt_line_items(receipt_id, line_no);
+CREATE INDEX IF NOT EXISTS idx_riq_ws_status ON receipt_ingestion_queue(workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_mcr_ws_pattern ON merchant_correction_rules(workspace_id, merchant_pattern);
+
+PRAGMA user_version = 3;
+"#;
+
 pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
     db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch(
@@ -352,9 +451,13 @@ pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
     if version == 0 {
         tx.execute_batch(SCHEMA_V1)?;
         tx.execute_batch(SCHEMA_V2_TABLES)?;
+        tx.execute_batch(SCHEMA_V3_TABLES)?;
     } else if version == 1 {
         tx.execute_batch(SCHEMA_V2_TABLES)?;
-    } else if version != 2 {
+        tx.execute_batch(SCHEMA_V3_TABLES)?;
+    } else if version == 2 {
+        tx.execute_batch(SCHEMA_V3_TABLES)?;
+    } else if version != 3 {
         return Err(CoreError::Storage(format!(
             "Versi skema mobile tidak didukung: {version}"
         )));

@@ -8,8 +8,8 @@ use finance_core::{
     },
     exchange::{
         MobileImportSummary, PackageKind, PersonalSyncSummary, export_business_captures_fplus,
-        export_personal_ledger_fplus, export_personal_sync_v2_fplus, import_fplus_into_mobile,
-        import_personal_sync_v2_fplus,
+        export_personal_ledger_fplus, export_personal_sync_v2_fplus, export_personal_sync_v3_fplus,
+        import_fplus_into_mobile, import_personal_sync_v2_fplus,
     },
     ocr::parse_ocr_text,
     personal_finance::{
@@ -19,6 +19,14 @@ use finance_core::{
         RecurringBillView, SalaryPlan, SalaryPreset, ShareSlice, SyncState,
         allocate_salary_hamilton, export_monthly_recap_csv as core_export_recap_csv,
         export_monthly_recap_json as core_export_recap_json, preset_buckets,
+    },
+    receipt_ai::{
+        AiInsightCard, AiInsightKind, AiInsightSeverity, BucketSplitTotal, DuplicateMatch,
+        ExtractedReceiptDto, FeeBreakdown, FieldConfidenceScores, MerchantCorrectionRule,
+        ReceiptImpactPreview, ReceiptLineItemDraft, ReceiptLineItemRecord, ReceiptMathStatus,
+        ReceiptQueueItem, ReceiptQueueStatus, ReceiptRecord, ReceiptServiceType, ReceiptSource,
+        ReceiptTxType, hamming_distance_hex, parse_indonesian_receipt, redact_pii_indonesian,
+        validate_receipt_math,
     },
     reporting::{
         CategoryBreakdown, FinancialReport, PeriodKind, ReportPeriod, export_ledger_postings_csv,
@@ -1527,6 +1535,210 @@ impl FinanceEngine {
         )?
         .into())
     }
+
+    pub fn export_personal_sync_v3_fplus(
+        &self,
+        passphrase: String,
+        anchor_date: String,
+    ) -> Result<Vec<u8>, FfiError> {
+        let guard = self.lock_store()?;
+        export_personal_sync_v3_fplus(&guard, &self.workspace_id, &passphrase, &anchor_date)
+            .map_err(Into::into)
+    }
+
+    pub fn enqueue_and_parse_receipt(
+        &self,
+        evidence_id: Option<String>,
+        raw_ocr_text: String,
+        phash_hex: String,
+        source: FfiReceiptSource,
+        fallback_date: String,
+    ) -> Result<FfiReceiptQueueItem, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .enqueue_and_parse_receipt(
+                &self.workspace_id,
+                evidence_id.as_deref(),
+                &raw_ocr_text,
+                &phash_hex,
+                source.into(),
+                &fallback_date,
+            )?
+            .into())
+    }
+
+    pub fn list_receipt_queue(&self) -> Result<Vec<FfiReceiptQueueItem>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_receipt_queue(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn delete_receipt_queue_item(&self, queue_id: String) -> Result<bool, FfiError> {
+        let mut guard = self.lock_store()?;
+        guard
+            .delete_queue_item(&self.workspace_id, &queue_id)
+            .map_err(Into::into)
+    }
+
+    pub fn check_receipt_duplicate(
+        &self,
+        order_id: String,
+        phash_hex: String,
+        merchant: String,
+        grand_total_minor: i64,
+        occurred_date: String,
+        occurred_time: Option<String>,
+    ) -> Result<Option<FfiDuplicateMatch>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .check_receipt_duplicate(
+                &self.workspace_id,
+                &order_id,
+                &phash_hex,
+                &merchant,
+                grand_total_minor,
+                &occurred_date,
+                occurred_time.as_deref(),
+            )?
+            .map(Into::into))
+    }
+
+    pub fn preview_receipt_impact(
+        &self,
+        draft: FfiExtractedReceipt,
+        anchor_date: String,
+        split_mixed_basket: bool,
+    ) -> Result<FfiReceiptImpactPreview, FfiError> {
+        let guard = self.lock_store()?;
+        let core_draft: ExtractedReceiptDto = draft.into();
+        Ok(guard
+            .preview_receipt_impact(
+                &self.workspace_id,
+                &core_draft,
+                &anchor_date,
+                split_mixed_basket,
+            )?
+            .into())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn confirm_receipt_expense(
+        &self,
+        queue_id: Option<String>,
+        evidence_id: Option<String>,
+        phash_hex: String,
+        draft: FfiExtractedReceipt,
+        payment_wallet_code: String,
+        split_mixed_basket: bool,
+        learn_rule: bool,
+        user_note: String,
+    ) -> Result<FfiReceiptRecord, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .confirm_receipt_expense(
+                &self.workspace_id,
+                queue_id.as_deref(),
+                evidence_id.as_deref(),
+                &phash_hex,
+                draft.into(),
+                &payment_wallet_code,
+                split_mixed_basket,
+                learn_rule,
+                &user_note,
+            )?
+            .into())
+    }
+
+    pub fn list_receipts(
+        &self,
+        start_date: Option<String>,
+        end_date: Option<String>,
+    ) -> Result<Vec<FfiReceiptRecord>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_receipts(
+                &self.workspace_id,
+                start_date.as_deref(),
+                end_date.as_deref(),
+            )?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn list_receipt_line_items(
+        &self,
+        receipt_id: String,
+    ) -> Result<Vec<FfiReceiptLineItemRecord>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_receipt_line_items(&self.workspace_id, &receipt_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn list_merchant_rules(&self) -> Result<Vec<FfiMerchantCorrectionRule>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_merchant_rules(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn upsert_merchant_rule(
+        &self,
+        merchant_pattern: String,
+        item_keyword: String,
+        target_category_code: String,
+        target_bucket: FfiBucketType,
+    ) -> Result<FfiMerchantCorrectionRule, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .upsert_merchant_rule(
+                &self.workspace_id,
+                &merchant_pattern,
+                &item_keyword,
+                &target_category_code,
+                target_bucket.into(),
+                0,
+            )?
+            .into())
+    }
+
+    pub fn delete_merchant_rule(&self, rule_id: String) -> Result<bool, FfiError> {
+        let mut guard = self.lock_store()?;
+        guard
+            .delete_merchant_rule(&self.workspace_id, &rule_id)
+            .map_err(Into::into)
+    }
+
+    pub fn compute_and_save_ai_insights(
+        &self,
+        anchor_date: String,
+    ) -> Result<Vec<FfiAiInsightCard>, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .compute_and_save_ai_insights(&self.workspace_id, &anchor_date)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn enforce_receipt_image_retention(
+        &self,
+        max_age_days: i64,
+        now_epoch_ms: i64,
+    ) -> Result<u32, FfiError> {
+        let mut guard = self.lock_store()?;
+        guard
+            .enforce_receipt_image_retention(&self.workspace_id, max_age_days, now_epoch_ms)
+            .map_err(Into::into)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -2046,6 +2258,8 @@ pub struct FfiPersonalSyncSummary {
     pub salary_plan_updated: bool,
     pub category_maps_applied: u64,
     pub bills_applied: u64,
+    pub receipts_applied: u64,
+    pub rules_applied: u64,
     pub duplicate_skipped: u64,
     pub conflicts: u64,
 }
@@ -2057,10 +2271,660 @@ impl From<PersonalSyncSummary> for FfiPersonalSyncSummary {
             salary_plan_updated: v.salary_plan_updated,
             category_maps_applied: u64::try_from(v.category_maps_applied).unwrap_or(0),
             bills_applied: u64::try_from(v.bills_applied).unwrap_or(0),
+            receipts_applied: u64::try_from(v.receipts_applied).unwrap_or(0),
+            rules_applied: u64::try_from(v.rules_applied).unwrap_or(0),
             duplicate_skipped: u64::try_from(v.duplicate_skipped).unwrap_or(0),
             conflicts: u64::try_from(v.conflicts).unwrap_or(0),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiReceiptServiceType {
+    RideHailing,
+    PublicTransit,
+    FoodDelivery,
+    Dining,
+    Grocery,
+    Utility,
+    Other,
+}
+
+impl From<ReceiptServiceType> for FfiReceiptServiceType {
+    fn from(v: ReceiptServiceType) -> Self {
+        match v {
+            ReceiptServiceType::RideHailing => Self::RideHailing,
+            ReceiptServiceType::PublicTransit => Self::PublicTransit,
+            ReceiptServiceType::FoodDelivery => Self::FoodDelivery,
+            ReceiptServiceType::Dining => Self::Dining,
+            ReceiptServiceType::Grocery => Self::Grocery,
+            ReceiptServiceType::Utility => Self::Utility,
+            ReceiptServiceType::Other => Self::Other,
+        }
+    }
+}
+
+impl From<FfiReceiptServiceType> for ReceiptServiceType {
+    fn from(v: FfiReceiptServiceType) -> Self {
+        match v {
+            FfiReceiptServiceType::RideHailing => Self::RideHailing,
+            FfiReceiptServiceType::PublicTransit => Self::PublicTransit,
+            FfiReceiptServiceType::FoodDelivery => Self::FoodDelivery,
+            FfiReceiptServiceType::Dining => Self::Dining,
+            FfiReceiptServiceType::Grocery => Self::Grocery,
+            FfiReceiptServiceType::Utility => Self::Utility,
+            FfiReceiptServiceType::Other => Self::Other,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiReceiptTxType {
+    Expense,
+    WalletTopup,
+    Refund,
+}
+
+impl From<ReceiptTxType> for FfiReceiptTxType {
+    fn from(v: ReceiptTxType) -> Self {
+        match v {
+            ReceiptTxType::Expense => Self::Expense,
+            ReceiptTxType::WalletTopup => Self::WalletTopup,
+            ReceiptTxType::Refund => Self::Refund,
+        }
+    }
+}
+
+impl From<FfiReceiptTxType> for ReceiptTxType {
+    fn from(v: FfiReceiptTxType) -> Self {
+        match v {
+            FfiReceiptTxType::Expense => Self::Expense,
+            FfiReceiptTxType::WalletTopup => Self::WalletTopup,
+            FfiReceiptTxType::Refund => Self::Refund,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiReceiptSource {
+    Manual,
+    AiOnDevice,
+    AiCloudHybrid,
+    OsShare,
+}
+
+impl From<ReceiptSource> for FfiReceiptSource {
+    fn from(v: ReceiptSource) -> Self {
+        match v {
+            ReceiptSource::Manual => Self::Manual,
+            ReceiptSource::AiOnDevice => Self::AiOnDevice,
+            ReceiptSource::AiCloudHybrid => Self::AiCloudHybrid,
+            ReceiptSource::OsShare => Self::OsShare,
+        }
+    }
+}
+
+impl From<FfiReceiptSource> for ReceiptSource {
+    fn from(v: FfiReceiptSource) -> Self {
+        match v {
+            FfiReceiptSource::Manual => Self::Manual,
+            FfiReceiptSource::AiOnDevice => Self::AiOnDevice,
+            FfiReceiptSource::AiCloudHybrid => Self::AiCloudHybrid,
+            FfiReceiptSource::OsShare => Self::OsShare,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiReceiptMathStatus {
+    MathVerified,
+    RoundingAdjusted,
+    NeedsReview,
+}
+
+impl From<ReceiptMathStatus> for FfiReceiptMathStatus {
+    fn from(v: ReceiptMathStatus) -> Self {
+        match v {
+            ReceiptMathStatus::MathVerified => Self::MathVerified,
+            ReceiptMathStatus::RoundingAdjusted => Self::RoundingAdjusted,
+            ReceiptMathStatus::NeedsReview => Self::NeedsReview,
+        }
+    }
+}
+
+impl From<FfiReceiptMathStatus> for ReceiptMathStatus {
+    fn from(v: FfiReceiptMathStatus) -> Self {
+        match v {
+            FfiReceiptMathStatus::MathVerified => Self::MathVerified,
+            FfiReceiptMathStatus::RoundingAdjusted => Self::RoundingAdjusted,
+            FfiReceiptMathStatus::NeedsReview => Self::NeedsReview,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiReceiptQueueStatus {
+    Pending,
+    Extracting,
+    ReadyForReview,
+    Confirmed,
+    Failed,
+}
+
+impl From<ReceiptQueueStatus> for FfiReceiptQueueStatus {
+    fn from(v: ReceiptQueueStatus) -> Self {
+        match v {
+            ReceiptQueueStatus::Pending => Self::Pending,
+            ReceiptQueueStatus::Extracting => Self::Extracting,
+            ReceiptQueueStatus::ReadyForReview => Self::ReadyForReview,
+            ReceiptQueueStatus::Confirmed => Self::Confirmed,
+            ReceiptQueueStatus::Failed => Self::Failed,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAiInsightKind {
+    DeliveryFeeLeakage,
+    CommuteOptimization,
+    EmergencyFundDrift,
+    AllocationHealth,
+}
+
+impl From<AiInsightKind> for FfiAiInsightKind {
+    fn from(v: AiInsightKind) -> Self {
+        match v {
+            AiInsightKind::DeliveryFeeLeakage => Self::DeliveryFeeLeakage,
+            AiInsightKind::CommuteOptimization => Self::CommuteOptimization,
+            AiInsightKind::EmergencyFundDrift => Self::EmergencyFundDrift,
+            AiInsightKind::AllocationHealth => Self::AllocationHealth,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAiInsightSeverity {
+    Good,
+    Info,
+    Warning,
+}
+
+impl From<AiInsightSeverity> for FfiAiInsightSeverity {
+    fn from(v: AiInsightSeverity) -> Self {
+        match v {
+            AiInsightSeverity::Good => Self::Good,
+            AiInsightSeverity::Info => Self::Info,
+            AiInsightSeverity::Warning => Self::Warning,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiReceiptLineItemDraft {
+    pub name: String,
+    pub qty_milli: i64,
+    pub unit_price_minor: i64,
+    pub discount_minor: i64,
+    pub line_total_minor: i64,
+    pub bucket_type: FfiBucketType,
+    pub account_code: String,
+}
+
+impl From<ReceiptLineItemDraft> for FfiReceiptLineItemDraft {
+    fn from(v: ReceiptLineItemDraft) -> Self {
+        Self {
+            name: v.name,
+            qty_milli: v.qty_milli,
+            unit_price_minor: v.unit_price_minor,
+            discount_minor: v.discount_minor,
+            line_total_minor: v.line_total_minor,
+            bucket_type: v.bucket_type.into(),
+            account_code: v.account_code,
+        }
+    }
+}
+
+impl From<FfiReceiptLineItemDraft> for ReceiptLineItemDraft {
+    fn from(v: FfiReceiptLineItemDraft) -> Self {
+        Self {
+            name: v.name,
+            qty_milli: v.qty_milli,
+            unit_price_minor: v.unit_price_minor,
+            discount_minor: v.discount_minor,
+            line_total_minor: v.line_total_minor,
+            bucket_type: v.bucket_type.into(),
+            account_code: v.account_code,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiFeeBreakdown {
+    pub subtotal_minor: i64,
+    pub tax_minor: i64,
+    pub service_fee_minor: i64,
+    pub delivery_fee_minor: i64,
+    pub platform_fee_minor: i64,
+    pub tip_minor: i64,
+    pub discount_minor: i64,
+    pub rounding_minor: i64,
+}
+
+impl From<FeeBreakdown> for FfiFeeBreakdown {
+    fn from(v: FeeBreakdown) -> Self {
+        Self {
+            subtotal_minor: v.subtotal_minor,
+            tax_minor: v.tax_minor,
+            service_fee_minor: v.service_fee_minor,
+            delivery_fee_minor: v.delivery_fee_minor,
+            platform_fee_minor: v.platform_fee_minor,
+            tip_minor: v.tip_minor,
+            discount_minor: v.discount_minor,
+            rounding_minor: v.rounding_minor,
+        }
+    }
+}
+
+impl From<FfiFeeBreakdown> for FeeBreakdown {
+    fn from(v: FfiFeeBreakdown) -> Self {
+        Self {
+            subtotal_minor: v.subtotal_minor,
+            tax_minor: v.tax_minor,
+            service_fee_minor: v.service_fee_minor,
+            delivery_fee_minor: v.delivery_fee_minor,
+            platform_fee_minor: v.platform_fee_minor,
+            tip_minor: v.tip_minor,
+            discount_minor: v.discount_minor,
+            rounding_minor: v.rounding_minor,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiFieldConfidenceScores {
+    pub total_bps: u32,
+    pub merchant_bps: u32,
+    pub date_bps: u32,
+    pub items_bps: u32,
+    pub overall_bps: u32,
+}
+
+impl From<FieldConfidenceScores> for FfiFieldConfidenceScores {
+    fn from(v: FieldConfidenceScores) -> Self {
+        Self {
+            total_bps: v.total_bps,
+            merchant_bps: v.merchant_bps,
+            date_bps: v.date_bps,
+            items_bps: v.items_bps,
+            overall_bps: v.overall_bps,
+        }
+    }
+}
+
+impl From<FfiFieldConfidenceScores> for FieldConfidenceScores {
+    fn from(v: FfiFieldConfidenceScores) -> Self {
+        Self::compute(v.total_bps, v.merchant_bps, v.date_bps, v.items_bps)
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiExtractedReceipt {
+    pub service_type: FfiReceiptServiceType,
+    pub tx_type: FfiReceiptTxType,
+    pub merchant: String,
+    pub order_id: String,
+    pub occurred_date: String,
+    pub occurred_time: Option<String>,
+    pub payment_method: String,
+    pub route_summary: String,
+    pub line_items: Vec<FfiReceiptLineItemDraft>,
+    pub fees: FfiFeeBreakdown,
+    pub grand_total_minor: i64,
+    pub confidence: FfiFieldConfidenceScores,
+    pub math_status: FfiReceiptMathStatus,
+    pub math_delta_minor: i64,
+    pub source: FfiReceiptSource,
+    pub raw_text_redacted: String,
+    pub detected_pii_count: u32,
+    pub default_category_code: String,
+    pub default_bucket: FfiBucketType,
+    pub is_edc_slip_only: bool,
+}
+
+impl From<ExtractedReceiptDto> for FfiExtractedReceipt {
+    fn from(v: ExtractedReceiptDto) -> Self {
+        Self {
+            service_type: v.service_type.into(),
+            tx_type: v.tx_type.into(),
+            merchant: v.merchant,
+            order_id: v.order_id,
+            occurred_date: v.occurred_date,
+            occurred_time: v.occurred_time,
+            payment_method: v.payment_method,
+            route_summary: v.route_summary,
+            line_items: v.line_items.into_iter().map(Into::into).collect(),
+            fees: v.fees.into(),
+            grand_total_minor: v.grand_total_minor,
+            confidence: v.confidence.into(),
+            math_status: v.math_status.into(),
+            math_delta_minor: v.math_delta_minor,
+            source: v.source.into(),
+            raw_text_redacted: v.raw_text_redacted,
+            detected_pii_count: v.detected_pii_count,
+            default_category_code: v.default_category_code,
+            default_bucket: v.default_bucket.into(),
+            is_edc_slip_only: v.is_edc_slip_only,
+        }
+    }
+}
+
+impl From<FfiExtractedReceipt> for ExtractedReceiptDto {
+    fn from(v: FfiExtractedReceipt) -> Self {
+        Self {
+            service_type: v.service_type.into(),
+            tx_type: v.tx_type.into(),
+            merchant: v.merchant,
+            order_id: v.order_id,
+            occurred_date: v.occurred_date,
+            occurred_time: v.occurred_time,
+            payment_method: v.payment_method,
+            route_summary: v.route_summary,
+            line_items: v.line_items.into_iter().map(Into::into).collect(),
+            fees: v.fees.into(),
+            grand_total_minor: v.grand_total_minor,
+            confidence: v.confidence.into(),
+            math_status: v.math_status.into(),
+            math_delta_minor: v.math_delta_minor,
+            source: v.source.into(),
+            raw_text_redacted: v.raw_text_redacted,
+            detected_pii_count: v.detected_pii_count,
+            default_category_code: v.default_category_code,
+            default_bucket: v.default_bucket.into(),
+            is_edc_slip_only: v.is_edc_slip_only,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiMerchantCorrectionRule {
+    pub id: String,
+    pub workspace_id: String,
+    pub merchant_pattern: String,
+    pub item_keyword: String,
+    pub target_category_code: String,
+    pub target_bucket: FfiBucketType,
+    pub hit_count: i64,
+    pub updated_at_epoch_ms: i64,
+    pub sync_state: FfiSyncState,
+}
+
+impl From<MerchantCorrectionRule> for FfiMerchantCorrectionRule {
+    fn from(v: MerchantCorrectionRule) -> Self {
+        Self {
+            id: v.id,
+            workspace_id: v.workspace_id,
+            merchant_pattern: v.merchant_pattern,
+            item_keyword: v.item_keyword,
+            target_category_code: v.target_category_code,
+            target_bucket: v.target_bucket.into(),
+            hit_count: v.hit_count,
+            updated_at_epoch_ms: v.updated_at_epoch_ms,
+            sync_state: v.sync_state.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiDuplicateMatch {
+    pub receipt_id: String,
+    pub match_reason: String,
+    pub merchant: String,
+    pub grand_total_minor: i64,
+    pub occurred_date: String,
+}
+
+impl From<DuplicateMatch> for FfiDuplicateMatch {
+    fn from(v: DuplicateMatch) -> Self {
+        Self {
+            receipt_id: v.receipt_id,
+            match_reason: v.match_reason,
+            merchant: v.merchant,
+            grand_total_minor: v.grand_total_minor,
+            occurred_date: v.occurred_date,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiBucketSplitTotal {
+    pub bucket_type: FfiBucketType,
+    pub account_code: String,
+    pub amount_minor: i64,
+    pub item_count: u64,
+}
+
+impl From<BucketSplitTotal> for FfiBucketSplitTotal {
+    fn from(v: BucketSplitTotal) -> Self {
+        Self {
+            bucket_type: v.bucket_type.into(),
+            account_code: v.account_code,
+            amount_minor: v.amount_minor,
+            item_count: u64::try_from(v.item_count).unwrap_or(0),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiReceiptImpactPreview {
+    pub target_bucket: FfiBucketType,
+    pub before_utilization_bps: Option<i64>,
+    pub after_utilization_bps: Option<i64>,
+    pub before_safe_to_spend_minor: i64,
+    pub after_safe_to_spend_minor: i64,
+    pub before_bri_bps: Option<i64>,
+    pub after_bri_bps: Option<i64>,
+    pub pushes_over_pace: bool,
+    pub excluded_as_transfer: bool,
+    pub split_totals: Vec<FfiBucketSplitTotal>,
+}
+
+impl From<ReceiptImpactPreview> for FfiReceiptImpactPreview {
+    fn from(v: ReceiptImpactPreview) -> Self {
+        Self {
+            target_bucket: v.target_bucket.into(),
+            before_utilization_bps: v.before_utilization_bps,
+            after_utilization_bps: v.after_utilization_bps,
+            before_safe_to_spend_minor: v.before_safe_to_spend_minor,
+            after_safe_to_spend_minor: v.after_safe_to_spend_minor,
+            before_bri_bps: v.before_bri_bps,
+            after_bri_bps: v.after_bri_bps,
+            pushes_over_pace: v.pushes_over_pace,
+            excluded_as_transfer: v.excluded_as_transfer,
+            split_totals: v.split_totals.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiReceiptRecord {
+    pub id: String,
+    pub workspace_id: String,
+    pub evidence_id: Option<String>,
+    pub order_id: String,
+    pub phash_hex: String,
+    pub merchant: String,
+    pub service_type: FfiReceiptServiceType,
+    pub tx_type: FfiReceiptTxType,
+    pub source: FfiReceiptSource,
+    pub occurred_date: String,
+    pub occurred_time: Option<String>,
+    pub payment_method: String,
+    pub route_summary: String,
+    pub fees: FfiFeeBreakdown,
+    pub grand_total_minor: i64,
+    pub math_status: FfiReceiptMathStatus,
+    pub math_delta_minor: i64,
+    pub confidence_bps: u32,
+    pub raw_text_redacted: String,
+    pub journal_id: Option<String>,
+    pub created_at_epoch_ms: i64,
+    pub sync_state: FfiSyncState,
+}
+
+impl From<ReceiptRecord> for FfiReceiptRecord {
+    fn from(v: ReceiptRecord) -> Self {
+        Self {
+            id: v.id,
+            workspace_id: v.workspace_id,
+            evidence_id: v.evidence_id,
+            order_id: v.order_id,
+            phash_hex: v.phash_hex,
+            merchant: v.merchant,
+            service_type: v.service_type.into(),
+            tx_type: v.tx_type.into(),
+            source: v.source.into(),
+            occurred_date: v.occurred_date,
+            occurred_time: v.occurred_time,
+            payment_method: v.payment_method,
+            route_summary: v.route_summary,
+            fees: v.fees.into(),
+            grand_total_minor: v.grand_total_minor,
+            math_status: v.math_status.into(),
+            math_delta_minor: v.math_delta_minor,
+            confidence_bps: v.confidence_bps,
+            raw_text_redacted: v.raw_text_redacted,
+            journal_id: v.journal_id,
+            created_at_epoch_ms: v.created_at_epoch_ms,
+            sync_state: v.sync_state.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiReceiptLineItemRecord {
+    pub id: String,
+    pub receipt_id: String,
+    pub line_no: i64,
+    pub name: String,
+    pub qty_milli: i64,
+    pub unit_price_minor: i64,
+    pub discount_minor: i64,
+    pub line_total_minor: i64,
+    pub bucket_type: FfiBucketType,
+    pub account_code: String,
+    pub child_journal_id: Option<String>,
+}
+
+impl From<ReceiptLineItemRecord> for FfiReceiptLineItemRecord {
+    fn from(v: ReceiptLineItemRecord) -> Self {
+        Self {
+            id: v.id,
+            receipt_id: v.receipt_id,
+            line_no: v.line_no,
+            name: v.name,
+            qty_milli: v.qty_milli,
+            unit_price_minor: v.unit_price_minor,
+            discount_minor: v.discount_minor,
+            line_total_minor: v.line_total_minor,
+            bucket_type: v.bucket_type.into(),
+            account_code: v.account_code,
+            child_journal_id: v.child_journal_id,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiReceiptQueueItem {
+    pub id: String,
+    pub workspace_id: String,
+    pub evidence_id: Option<String>,
+    pub source: FfiReceiptSource,
+    pub status: FfiReceiptQueueStatus,
+    pub phash_hex: String,
+    pub extracted: Option<FfiExtractedReceipt>,
+    pub error_message: String,
+    pub created_at_epoch_ms: i64,
+}
+
+impl From<ReceiptQueueItem> for FfiReceiptQueueItem {
+    fn from(v: ReceiptQueueItem) -> Self {
+        Self {
+            id: v.id,
+            workspace_id: v.workspace_id,
+            evidence_id: v.evidence_id,
+            source: v.source.into(),
+            status: v.status.into(),
+            phash_hex: v.phash_hex,
+            extracted: v.extracted.map(Into::into),
+            error_message: v.error_message,
+            created_at_epoch_ms: v.created_at_epoch_ms,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiAiInsightCard {
+    pub id: String,
+    pub cycle_label: String,
+    pub kind: FfiAiInsightKind,
+    pub severity: FfiAiInsightSeverity,
+    pub title: String,
+    pub summary: String,
+    pub primary_metric_label: String,
+    pub primary_metric_minor: i64,
+    pub facts_json: String,
+}
+
+impl From<AiInsightCard> for FfiAiInsightCard {
+    fn from(v: AiInsightCard) -> Self {
+        Self {
+            id: v.id,
+            cycle_label: v.cycle_label,
+            kind: v.kind.into(),
+            severity: v.severity.into(),
+            title: v.title,
+            summary: v.summary,
+            primary_metric_label: v.primary_metric_label,
+            primary_metric_minor: v.primary_metric_minor,
+            facts_json: v.facts_json,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FfiRedactionResult {
+    pub redacted_text: String,
+    pub redacted_count: u32,
+}
+
+#[uniffi::export]
+pub fn preview_indonesian_receipt(
+    raw_ocr_text: String,
+    source: FfiReceiptSource,
+    fallback_date: String,
+) -> FfiExtractedReceipt {
+    parse_indonesian_receipt(&raw_ocr_text, source.into(), &fallback_date, &[]).into()
+}
+
+#[uniffi::export]
+pub fn validate_receipt_draft_math(draft: FfiExtractedReceipt) -> FfiExtractedReceipt {
+    let mut core: ExtractedReceiptDto = draft.into();
+    validate_receipt_math(&mut core);
+    core.into()
+}
+
+#[uniffi::export]
+pub fn redact_pii_preview(raw_text: String) -> FfiRedactionResult {
+    let (redacted_text, redacted_count) = redact_pii_indonesian(&raw_text);
+    FfiRedactionResult {
+        redacted_text,
+        redacted_count,
+    }
+}
+
+#[uniffi::export]
+pub fn compute_phash_hamming(hash_a: String, hash_b: String) -> Option<u32> {
+    hamming_distance_hex(&hash_a, &hash_b)
 }
 
 #[uniffi::export]
