@@ -441,6 +441,68 @@ CREATE INDEX IF NOT EXISTS idx_mcr_ws_pattern ON merchant_correction_rules(works
 PRAGMA user_version = 3;
 "#;
 
+const SCHEMA_V4_TABLES: &str = r#"
+CREATE TABLE IF NOT EXISTS envelope_config (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    category_code TEXT NOT NULL,
+    rollover_policy TEXT NOT NULL DEFAULT 'reset' CHECK(rollover_policy IN ('reset','carry_positive','carry_signed','sweep_to_wealth')),
+    reserve_locked INTEGER NOT NULL DEFAULT 0 CHECK(reserve_locked IN (0,1)),
+    fixed_reserve_minor INTEGER NOT NULL DEFAULT 0 CHECK(fixed_reserve_minor >= 0),
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    PRIMARY KEY (workspace_id, category_code)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS fx_rate_snapshot (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    currency_code TEXT NOT NULL,
+    rate_to_idr_micro INTEGER NOT NULL CHECK(rate_to_idr_micro > 0),
+    as_of_date TEXT NOT NULL,
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    PRIMARY KEY (workspace_id, currency_code)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS nested_category_meta (
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    account_code TEXT NOT NULL,
+    parent_code TEXT NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict')),
+    PRIMARY KEY (workspace_id, account_code)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS debt_account (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    name TEXT NOT NULL,
+    is_receivable INTEGER NOT NULL DEFAULT 0 CHECK(is_receivable IN (0,1)),
+    principal_minor INTEGER NOT NULL CHECK(principal_minor >= 0),
+    annual_rate_bps INTEGER NOT NULL DEFAULT 0 CHECK(annual_rate_bps >= 0),
+    min_payment_minor INTEGER NOT NULL DEFAULT 0 CHECK(min_payment_minor >= 0),
+    due_day INTEGER NOT NULL DEFAULT 1 CHECK(due_day BETWEEN 1 AND 31),
+    active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS investment_holding (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspace(id),
+    asset_class TEXT NOT NULL,
+    label TEXT NOT NULL,
+    value_minor INTEGER NOT NULL CHECK(value_minor >= 0),
+    target_weight_bps INTEGER NOT NULL DEFAULT 0 CHECK(target_weight_bps BETWEEN 0 AND 10000),
+    gold_weight_mg INTEGER NOT NULL DEFAULT 0 CHECK(gold_weight_mg >= 0),
+    updated_at_epoch_ms INTEGER NOT NULL,
+    sync_state TEXT NOT NULL DEFAULT 'pending' CHECK(sync_state IN ('pending','synced','conflict'))
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_debt_ws_active ON debt_account(workspace_id, active);
+CREATE INDEX IF NOT EXISTS idx_holding_ws_class ON investment_holding(workspace_id, asset_class);
+
+PRAGMA user_version = 4;
+"#;
+
 pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
     db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch(
@@ -452,12 +514,17 @@ pub(super) fn init_connection(db: &mut Connection) -> CoreResult<()> {
         tx.execute_batch(SCHEMA_V1)?;
         tx.execute_batch(SCHEMA_V2_TABLES)?;
         tx.execute_batch(SCHEMA_V3_TABLES)?;
+        tx.execute_batch(SCHEMA_V4_TABLES)?;
     } else if version == 1 {
         tx.execute_batch(SCHEMA_V2_TABLES)?;
         tx.execute_batch(SCHEMA_V3_TABLES)?;
+        tx.execute_batch(SCHEMA_V4_TABLES)?;
     } else if version == 2 {
         tx.execute_batch(SCHEMA_V3_TABLES)?;
-    } else if version != 3 {
+        tx.execute_batch(SCHEMA_V4_TABLES)?;
+    } else if version == 3 {
+        tx.execute_batch(SCHEMA_V4_TABLES)?;
+    } else if version != 4 {
         return Err(CoreError::Storage(format!(
             "Versi skema mobile tidak didukung: {version}"
         )));

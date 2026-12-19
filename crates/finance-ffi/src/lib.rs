@@ -1,3 +1,6 @@
+mod enrichment_types;
+pub use enrichment_types::*;
+
 use finance_core::{
     domain::{
         Account, AccountKind, AccountSubtype, BranchInfo, BudgetItem, BusinessCapture, CaptureKind,
@@ -9,7 +12,7 @@ use finance_core::{
     exchange::{
         MobileImportSummary, PackageKind, PersonalSyncSummary, export_business_captures_fplus,
         export_personal_ledger_fplus, export_personal_sync_v2_fplus, export_personal_sync_v3_fplus,
-        import_fplus_into_mobile, import_personal_sync_v2_fplus,
+        export_personal_sync_v4_fplus, import_fplus_into_mobile, import_personal_sync_v2_fplus,
     },
     ocr::parse_ocr_text,
     personal_finance::{
@@ -33,6 +36,10 @@ use finance_core::{
         export_report_csv,
     },
     storage::MobileStore,
+    wealth_enrichment::{
+        compute_future_value_projection, compute_opportunity_cost_fv_minor,
+        parse_voice_expense_text, run_seeded_monte_carlo,
+    },
 };
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -1546,6 +1553,205 @@ impl FinanceEngine {
             .map_err(Into::into)
     }
 
+    pub fn export_personal_sync_v4_fplus(
+        &self,
+        passphrase: String,
+        anchor_date: String,
+    ) -> Result<Vec<u8>, FfiError> {
+        let guard = self.lock_store()?;
+        export_personal_sync_v4_fplus(&guard, &self.workspace_id, &passphrase, &anchor_date)
+            .map_err(Into::into)
+    }
+
+    pub fn get_pareto_analysis(
+        &self,
+        start_date: String,
+        end_date: String,
+    ) -> Result<FfiParetoAnalysis, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .get_pareto_analysis(&self.workspace_id, &start_date, &end_date)?
+            .into())
+    }
+
+    pub fn list_envelope_configs(&self) -> Result<Vec<FfiEnvelopeConfig>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_envelope_configs(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn upsert_envelope_config(
+        &self,
+        category_code: String,
+        rollover_policy: FfiRolloverPolicy,
+        reserve_locked: bool,
+        fixed_reserve_minor: i64,
+    ) -> Result<FfiEnvelopeConfig, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .upsert_envelope_config(
+                &self.workspace_id,
+                &category_code,
+                rollover_policy.into(),
+                reserve_locked,
+                fixed_reserve_minor,
+            )?
+            .into())
+    }
+
+    pub fn list_fx_rates(&self) -> Result<Vec<FfiFxRateSnapshot>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_fx_rates(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn upsert_fx_rate(
+        &self,
+        currency_code: String,
+        rate_to_idr_micro: i64,
+        as_of_date: String,
+    ) -> Result<FfiFxRateSnapshot, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .upsert_fx_rate(
+                &self.workspace_id,
+                &currency_code,
+                rate_to_idr_micro,
+                &as_of_date,
+            )?
+            .into())
+    }
+
+    pub fn list_debts(&self) -> Result<Vec<FfiDebtAccount>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_debts(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn upsert_debt(
+        &self,
+        id: Option<String>,
+        name: String,
+        is_receivable: bool,
+        principal_minor: i64,
+        annual_rate_bps: i64,
+        min_payment_minor: i64,
+        due_day: u32,
+    ) -> Result<FfiDebtAccount, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .upsert_debt(
+                &self.workspace_id,
+                id.as_deref(),
+                &name,
+                is_receivable,
+                principal_minor,
+                annual_rate_bps,
+                min_payment_minor,
+                due_day,
+            )?
+            .into())
+    }
+
+    pub fn delete_debt(&self, id: String) -> Result<(), FfiError> {
+        let mut guard = self.lock_store()?;
+        guard.delete_debt(&self.workspace_id, &id)?;
+        Ok(())
+    }
+
+    pub fn compare_debt_payoff(
+        &self,
+        extra_monthly_minor: i64,
+    ) -> Result<FfiDebtStrategyComparison, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .compare_workspace_debts(&self.workspace_id, extra_monthly_minor)?
+            .into())
+    }
+
+    pub fn list_holdings(&self) -> Result<Vec<FfiInvestmentHolding>, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .list_holdings(&self.workspace_id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn upsert_holding(
+        &self,
+        id: Option<String>,
+        asset_class: String,
+        label: String,
+        value_minor: i64,
+        target_weight_bps: i64,
+        gold_weight_mg: i64,
+    ) -> Result<FfiInvestmentHolding, FfiError> {
+        let mut guard = self.lock_store()?;
+        Ok(guard
+            .upsert_holding(
+                &self.workspace_id,
+                id.as_deref(),
+                &asset_class,
+                &label,
+                value_minor,
+                target_weight_bps,
+                gold_weight_mg,
+            )?
+            .into())
+    }
+
+    pub fn delete_holding(&self, id: String) -> Result<(), FfiError> {
+        let mut guard = self.lock_store()?;
+        guard.delete_holding(&self.workspace_id, &id)?;
+        Ok(())
+    }
+
+    pub fn compute_rebalancing(
+        &self,
+        next_contribution_minor: i64,
+    ) -> Result<FfiRebalanceReport, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .compute_workspace_rebalancing(&self.workspace_id, next_contribution_minor)?
+            .into())
+    }
+
+    pub fn get_cashflow_forecast_90d(
+        &self,
+        start_date: String,
+        min_buffer_minor: i64,
+    ) -> Result<FfiCashflowForecast90d, FfiError> {
+        let guard = self.lock_store()?;
+        Ok(guard
+            .get_workspace_cashflow_forecast_90d(&self.workspace_id, &start_date, min_buffer_minor)?
+            .into())
+    }
+
+    pub fn export_qif(&self) -> Result<String, FfiError> {
+        let guard = self.lock_store()?;
+        guard
+            .export_workspace_qif(&self.workspace_id)
+            .map_err(Into::into)
+    }
+
+    pub fn import_qif(&self, qif_content: String) -> Result<u32, FfiError> {
+        let mut guard = self.lock_store()?;
+        let count = guard.import_workspace_qif(&self.workspace_id, &qif_content)?;
+        Ok(u32::try_from(count).unwrap_or(0))
+    }
+
     pub fn enqueue_and_parse_receipt(
         &self,
         evidence_id: Option<String>,
@@ -2944,6 +3150,63 @@ pub fn preview_salary_split(
         .into_iter()
         .map(Into::into)
         .collect())
+}
+
+#[uniffi::export]
+pub fn parse_voice_expense(transcript: String) -> Result<FfiVoiceExpenseDraft, FfiError> {
+    Ok(parse_voice_expense_text(&transcript)?.into())
+}
+
+#[uniffi::export]
+pub fn preview_opportunity_cost_fv(principal_minor: i64, annual_rate_bps: i64, years: u32) -> i64 {
+    compute_opportunity_cost_fv_minor(principal_minor, annual_rate_bps, years)
+}
+
+#[uniffi::export]
+pub fn preview_future_value(
+    initial_minor: i64,
+    monthly_contrib_minor: i64,
+    annual_return_bps: i64,
+    inflation_bps: i64,
+    years: u32,
+) -> FfiFutureValueProjection {
+    compute_future_value_projection(
+        initial_minor,
+        monthly_contrib_minor,
+        annual_return_bps,
+        inflation_bps,
+        years,
+    )
+    .into()
+}
+
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn preview_monte_carlo(
+    seed: u32,
+    initial_minor: i64,
+    monthly_income_minor: i64,
+    monthly_expense_mean_minor: i64,
+    monthly_expense_std_minor: i64,
+    annual_return_bps: i64,
+    annual_return_vol_bps: i64,
+    months: u32,
+    goal_minor: i64,
+    runs: u32,
+) -> FfiMonteCarloResult {
+    run_seeded_monte_carlo(
+        seed,
+        initial_minor,
+        monthly_income_minor,
+        monthly_expense_mean_minor,
+        monthly_expense_std_minor,
+        annual_return_bps,
+        annual_return_vol_bps,
+        months,
+        goal_minor,
+        runs,
+    )
+    .into()
 }
 
 impl FinanceEngine {

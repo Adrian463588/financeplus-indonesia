@@ -1,0 +1,257 @@
+{
+  "schema": "financeplus-golden-math-vectors-v1",
+  "currency": "IDR",
+  "notes": "Canonical integer minor-unit test vectors shared between Rust (crates/finance-core) and Web TypeScript (web/src/finance-engine.ts). Must pass with 0 minor-unit drift.",
+  "pareto_cases": [
+    {
+      "id": "pareto_skewed_80",
+      "items": [
+        { "key": "6100", "label": "Makan & Minum", "amount_minor": 4500000 },
+        { "key": "6120", "label": "Sewa & Utilitas", "amount_minor": 2500000 },
+        { "key": "6140", "label": "Gaya Hidup", "amount_minor": 1200000 },
+        { "key": "6110", "label": "Transportasi", "amount_minor": 800000 },
+        { "key": "6130", "label": "Belanja", "amount_minor": 600000 },
+        { "key": "6150", "label": "Kesehatan", "amount_minor": 400000 }
+      ],
+      "expected": {
+        "total_minor": 10000000,
+        "vital_few_count": 3,
+        "pcr_bps": 5000,
+        "top_order_keys": ["6100", "6120", "6140", "6110", "6130", "6150"],
+        "vital_few_share_bps": 8200
+      }
+    },
+    {
+      "id": "pareto_single_category",
+      "items": [{ "key": "6100", "label": "Makan & Minum", "amount_minor": 500000 }],
+      "expected": {
+        "total_minor": 500000,
+        "vital_few_count": 1,
+        "pcr_bps": 10000,
+        "top_order_keys": ["6100"],
+        "vital_few_share_bps": 10000
+      }
+    },
+    {
+      "id": "pareto_equal_spend",
+      "items": [
+        { "key": "a", "label": "A", "amount_minor": 100000 },
+        { "key": "b", "label": "B", "amount_minor": 100000 },
+        { "key": "c", "label": "C", "amount_minor": 100000 },
+        { "key": "d", "label": "D", "amount_minor": 100000 },
+        { "key": "e", "label": "E", "amount_minor": 100000 }
+      ],
+      "expected": {
+        "total_minor": 500000,
+        "vital_few_count": 4,
+        "pcr_bps": 8000,
+        "top_order_keys": ["a", "b", "c", "d", "e"],
+        "vital_few_share_bps": 8000
+      }
+    },
+    {
+      "id": "pareto_zero_spend",
+      "items": [],
+      "expected": {
+        "total_minor": 0,
+        "vital_few_count": 0,
+        "pcr_bps": 0,
+        "top_order_keys": [],
+        "vital_few_share_bps": 0
+      }
+    }
+  ],
+  "rollover_cases": [
+    {
+      "id": "reset_underspent",
+      "policy": "reset",
+      "base_budget_minor": 2000000,
+      "prev_budget_minor": 2000000,
+      "prev_spent_minor": 1400000,
+      "expected_effective_minor": 2000000,
+      "expected_sweep_minor": 0
+    },
+    {
+      "id": "carry_positive_underspent",
+      "policy": "carry_positive",
+      "base_budget_minor": 2000000,
+      "prev_budget_minor": 2000000,
+      "prev_spent_minor": 1400000,
+      "expected_effective_minor": 2600000,
+      "expected_sweep_minor": 0
+    },
+    {
+      "id": "carry_positive_overspent_clamped",
+      "policy": "carry_positive",
+      "base_budget_minor": 2000000,
+      "prev_budget_minor": 2000000,
+      "prev_spent_minor": 2300000,
+      "expected_effective_minor": 2000000,
+      "expected_sweep_minor": 0
+    },
+    {
+      "id": "carry_signed_overspent",
+      "policy": "carry_signed",
+      "base_budget_minor": 2000000,
+      "prev_budget_minor": 2000000,
+      "prev_spent_minor": 2450000,
+      "expected_effective_minor": 1550000,
+      "expected_sweep_minor": 0
+    },
+    {
+      "id": "carry_signed_extreme_floor_zero",
+      "policy": "carry_signed",
+      "base_budget_minor": 1000000,
+      "prev_budget_minor": 1000000,
+      "prev_spent_minor": 3500000,
+      "expected_effective_minor": 0,
+      "expected_sweep_minor": 0
+    },
+    {
+      "id": "sweep_to_wealth_surplus",
+      "policy": "sweep_to_wealth",
+      "base_budget_minor": 2000000,
+      "prev_budget_minor": 2000000,
+      "prev_spent_minor": 1350000,
+      "expected_effective_minor": 2000000,
+      "expected_sweep_minor": 650000
+    }
+  ],
+  "ring_fenced_safe_to_spend_cases": [
+    {
+      "id": "standard_month",
+      "net_income_minor": 10000000,
+      "ef_lock_minor": 2000000,
+      "invest_lock_minor": 2000000,
+      "fixed_reserves_minor": 2500000,
+      "variable_spent_mtd_minor": 500000,
+      "remaining_days": 15,
+      "expected_free_to_spend_minor": 3500000,
+      "expected_daily_safe_minor": 200000
+    },
+    {
+      "id": "over_committed_clamps_zero",
+      "net_income_minor": 5000000,
+      "ef_lock_minor": 1500000,
+      "invest_lock_minor": 1000000,
+      "fixed_reserves_minor": 3000000,
+      "variable_spent_mtd_minor": 200000,
+      "remaining_days": 10,
+      "expected_free_to_spend_minor": 0,
+      "expected_daily_safe_minor": 0
+    }
+  ],
+  "hamilton_cases": [
+    {
+      "id": "awkward_7333333_wealth_builder",
+      "total_income_minor": 7333333,
+      "percents": [50, 20, 20, 10],
+      "expected_allocations_minor": [3666666, 1466667, 1466667, 733333]
+    },
+    {
+      "id": "awkward_10000001_50_30_20",
+      "total_income_minor": 10000001,
+      "percents": [50, 30, 20],
+      "expected_allocations_minor": [5000001, 3000000, 2000000]
+    }
+  ],
+  "opportunity_cost_cases": [
+    {
+      "id": "coffee_150k_7pct_10y",
+      "principal_minor": 150000,
+      "annual_rate_bps": 700,
+      "years": 10,
+      "expected_fv_minor": 295072
+    },
+    {
+      "id": "gadget_2m_7pct_20y",
+      "principal_minor": 2000000,
+      "annual_rate_bps": 700,
+      "years": 20,
+      "expected_fv_minor": 7739368
+    }
+  ],
+  "debt_cases": [
+    {
+      "id": "two_debts_avalanche_vs_snowball",
+      "debts": [
+        { "id": "d1", "name": "Paylater", "principal_minor": 3000000, "annual_rate_bps": 2400, "min_payment_minor": 300000 },
+        { "id": "d2", "name": "Pinjaman Kecil", "principal_minor": 1500000, "annual_rate_bps": 1200, "min_payment_minor": 250000 }
+      ],
+      "extra_monthly_minor": 500000,
+      "expected_avalanche_beats_or_ties_interest": true
+    }
+  ],
+  "fv_projection_cases": [
+    {
+      "id": "starter_10y_real",
+      "initial_minor": 10000000,
+      "monthly_contrib_minor": 2000000,
+      "annual_return_bps": 800,
+      "inflation_bps": 300,
+      "years": 10
+    },
+    {
+      "id": "zero_real_return",
+      "initial_minor": 5000000,
+      "monthly_contrib_minor": 1000000,
+      "annual_return_bps": 300,
+      "inflation_bps": 300,
+      "years": 10,
+      "expected_exact_fv_minor": 125000000
+    }
+  ],
+  "rebalancing_cases": [
+    {
+      "id": "drift_flag_over_5pct",
+      "holdings": [
+        { "asset_class": "money_market", "value_minor": 2000000, "target_weight_bps": 3000 },
+        { "asset_class": "stocks", "value_minor": 7000000, "target_weight_bps": 5000 },
+        { "asset_class": "gold", "value_minor": 1000000, "target_weight_bps": 2000 }
+      ],
+      "next_contribution_minor": 2000000,
+      "expected_flagged_classes": ["money_market", "stocks", "gold"]
+    }
+  ],
+  "monte_carlo_cases": [
+    {
+      "id": "seeded_1000_runs",
+      "seed": 20261219,
+      "initial_minor": 10000000,
+      "monthly_income_minor": 10000000,
+      "monthly_expense_mean_minor": 6000000,
+      "monthly_expense_std_minor": 800000,
+      "annual_return_bps": 700,
+      "annual_return_vol_bps": 500,
+      "months": 12,
+      "goal_minor": 55000000,
+      "runs": 1000
+    }
+  ],
+  "voice_parser_cases": [
+    {
+      "input": "Beli kopi kenangan 28 ribu pakai GoPay",
+      "expected_amount_minor": 28000,
+      "expected_wallet_code": "1120",
+      "expected_is_income": false
+    },
+    {
+      "input": "Bayar MRT 14 ribu",
+      "expected_amount_minor": 14000,
+      "expected_category_code": "6110",
+      "expected_is_income": false
+    },
+    {
+      "input": "Bonus proyek 1,5 juta masuk Bank",
+      "expected_amount_minor": 1500000,
+      "expected_wallet_code": "1100",
+      "expected_is_income": true
+    },
+    {
+      "input": "Coffee 35k cash",
+      "expected_amount_minor": 35000,
+      "expected_wallet_code": "1110",
+      "expected_is_income": false
+    }
+  ]
+}

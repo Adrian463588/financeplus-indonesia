@@ -1,0 +1,11 @@
+{
+  "name": "financeplus-web-expense-studio",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated offline-first Web Financial Expense Studio (Sprints W14-W16) for Finance Plus Indonesia — zero runtime dependencies, exact integer minor-unit parity with Rust finance-core.",
+  "scripts": {
+    "test": "node --test tests/golden-parity.test.ts",
+    "start": "node server.mjs"
+  }
+}

@@ -37,6 +37,22 @@ import id.financeplus.mobile.bridge.uniffi.FfiRecurringBillView
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
 import id.financeplus.mobile.bridge.uniffi.FfiRedactionResult
 import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiCashflowForecast90d
+import id.financeplus.mobile.bridge.uniffi.FfiDebtAccount
+import id.financeplus.mobile.bridge.uniffi.FfiDebtStrategyComparison
+import id.financeplus.mobile.bridge.uniffi.FfiEnvelopeConfig
+import id.financeplus.mobile.bridge.uniffi.FfiFutureValueProjection
+import id.financeplus.mobile.bridge.uniffi.FfiFxRateSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiInvestmentHolding
+import id.financeplus.mobile.bridge.uniffi.FfiMonteCarloResult
+import id.financeplus.mobile.bridge.uniffi.FfiParetoAnalysis
+import id.financeplus.mobile.bridge.uniffi.FfiRebalanceReport
+import id.financeplus.mobile.bridge.uniffi.FfiRolloverPolicy
+import id.financeplus.mobile.bridge.uniffi.FfiVoiceExpenseDraft
+import id.financeplus.mobile.bridge.uniffi.parseVoiceExpense
+import id.financeplus.mobile.bridge.uniffi.previewFutureValue
+import id.financeplus.mobile.bridge.uniffi.previewMonteCarlo
+import id.financeplus.mobile.bridge.uniffi.previewOpportunityCostFv
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPlan
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
 import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
@@ -713,6 +729,152 @@ class FinanceRepository(
     ): UInt = withIo {
         getOrOpenEngine(workspaceId).enforceReceiptImageRetention(maxAgeDays, nowEpochMs)
     }
+
+    suspend fun exportPersonalSyncV4(
+        workspaceId: String,
+        passphrase: String,
+        anchorDate: String,
+    ): ByteArray = withIo {
+        getOrOpenEngine(workspaceId).exportPersonalSyncV4Fplus(passphrase, anchorDate)
+    }
+
+    suspend fun getParetoAnalysis(
+        workspaceId: String,
+        startDate: String,
+        endDate: String,
+    ): FfiParetoAnalysis = withIo {
+        getOrOpenEngine(workspaceId).getParetoAnalysis(startDate, endDate)
+    }
+
+    suspend fun listEnvelopeConfigs(workspaceId: String): List<FfiEnvelopeConfig> = withIo {
+        getOrOpenEngine(workspaceId).listEnvelopeConfigs()
+    }
+
+    suspend fun upsertEnvelopeConfig(
+        workspaceId: String,
+        categoryCode: String,
+        policy: FfiRolloverPolicy,
+        reserveLocked: Boolean,
+        fixedReserveMinor: Long,
+    ): FfiEnvelopeConfig = withIo {
+        val cfg = getOrOpenEngine(workspaceId).upsertEnvelopeConfig(categoryCode, policy, reserveLocked, fixedReserveMinor)
+        bumpRevision()
+        cfg
+    }
+
+    suspend fun listDebts(workspaceId: String): List<FfiDebtAccount> = withIo {
+        getOrOpenEngine(workspaceId).listDebts()
+    }
+
+    suspend fun upsertDebt(
+        workspaceId: String,
+        id: String?,
+        name: String,
+        isReceivable: Boolean,
+        principalMinor: Long,
+        annualRateBps: Long,
+        minPaymentMinor: Long,
+        dueDay: UInt,
+    ): FfiDebtAccount = withIo {
+        val d = getOrOpenEngine(workspaceId).upsertDebt(id, name, isReceivable, principalMinor, annualRateBps, minPaymentMinor, dueDay)
+        bumpRevision()
+        d
+    }
+
+    suspend fun deleteDebt(workspaceId: String, id: String) = withIo {
+        getOrOpenEngine(workspaceId).deleteDebt(id)
+        bumpRevision()
+    }
+
+    suspend fun compareDebtPayoff(
+        workspaceId: String,
+        extraMonthlyMinor: Long,
+    ): FfiDebtStrategyComparison = withIo {
+        getOrOpenEngine(workspaceId).compareDebtPayoff(extraMonthlyMinor)
+    }
+
+    suspend fun listHoldings(workspaceId: String): List<FfiInvestmentHolding> = withIo {
+        getOrOpenEngine(workspaceId).listHoldings()
+    }
+
+    suspend fun upsertHolding(
+        workspaceId: String,
+        id: String?,
+        assetClass: String,
+        label: String,
+        valueMinor: Long,
+        targetWeightBps: Long,
+        goldWeightMg: Long,
+    ): FfiInvestmentHolding = withIo {
+        val h = getOrOpenEngine(workspaceId).upsertHolding(id, assetClass, label, valueMinor, targetWeightBps, goldWeightMg)
+        bumpRevision()
+        h
+    }
+
+    suspend fun deleteHolding(workspaceId: String, id: String) = withIo {
+        getOrOpenEngine(workspaceId).deleteHolding(id)
+        bumpRevision()
+    }
+
+    suspend fun computeRebalancing(
+        workspaceId: String,
+        nextContributionMinor: Long,
+    ): FfiRebalanceReport = withIo {
+        getOrOpenEngine(workspaceId).computeRebalancing(nextContributionMinor)
+    }
+
+    suspend fun getCashflowForecast90d(
+        workspaceId: String,
+        startDate: String,
+        minBufferMinor: Long,
+    ): FfiCashflowForecast90d = withIo {
+        getOrOpenEngine(workspaceId).getCashflowForecast90d(startDate, minBufferMinor)
+    }
+
+    suspend fun listFxRates(workspaceId: String): List<FfiFxRateSnapshot> = withIo {
+        getOrOpenEngine(workspaceId).listFxRates()
+    }
+
+    suspend fun exportQif(workspaceId: String): String = withIo {
+        getOrOpenEngine(workspaceId).exportQif()
+    }
+
+    suspend fun importQif(workspaceId: String, content: String): UInt = withIo {
+        val c = getOrOpenEngine(workspaceId).importQif(content)
+        bumpRevision()
+        c
+    }
+
+    fun parseVoice(transcript: String): Result<FfiVoiceExpenseDraft> = runCatching {
+        parseVoiceExpense(transcript)
+    }
+
+    fun opportunityCostFv(principalMinor: Long, annualRateBps: Long = 700L, years: UInt = 10u): Long =
+        previewOpportunityCostFv(principalMinor, annualRateBps, years)
+
+    fun futureValue(
+        initialMinor: Long,
+        monthlyContribMinor: Long,
+        annualReturnBps: Long,
+        inflationBps: Long,
+        years: UInt,
+    ): FfiFutureValueProjection = previewFutureValue(initialMinor, monthlyContribMinor, annualReturnBps, inflationBps, years)
+
+    fun monteCarlo(
+        seed: UInt,
+        initialMinor: Long,
+        monthlyIncomeMinor: Long,
+        monthlyExpenseMeanMinor: Long,
+        monthlyExpenseStdMinor: Long,
+        annualReturnBps: Long,
+        annualReturnVolBps: Long,
+        months: UInt,
+        goalMinor: Long,
+        runs: UInt,
+    ): FfiMonteCarloResult = previewMonteCarlo(
+        seed, initialMinor, monthlyIncomeMinor, monthlyExpenseMeanMinor,
+        monthlyExpenseStdMinor, annualReturnBps, annualReturnVolBps, months, goalMinor, runs,
+    )
 
     private fun getOrOpenEngine(workspaceId: String): FinanceEngine {
         val current = activeEngine

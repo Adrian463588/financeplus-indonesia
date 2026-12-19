@@ -1,5 +1,6 @@
 mod backup;
 mod business_repo;
+mod enrichment_repo;
 mod ledger_repo;
 mod personal_repo;
 mod receipt_repo;

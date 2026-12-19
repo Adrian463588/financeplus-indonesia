@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
@@ -67,6 +68,7 @@ import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.CurrencyAmountField
 import id.financeplus.mobile.core.designsystem.ErrorBanner
 import id.financeplus.mobile.core.designsystem.PrimaryActionButton
+import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.parseRupiahDigits
 import java.time.LocalDate
 import java.util.UUID
@@ -80,6 +82,9 @@ fun QuickEntrySheet(
     onPickPhoto: () -> Unit,
     onCaptureCamera: () -> Unit,
     onConfirmOcrEvidence: (evidenceId: String, vendor: String, ref: String, date: String, total: Long) -> Unit,
+    onVoiceEntry: () -> Unit = {},
+    onClearVoiceDraft: () -> Unit = {},
+    opportunityCostFv: (Long) -> Long = { 0L },
     onSubmit: (
         kind: FfiQuickEntryKind,
         localDate: String,
@@ -133,6 +138,18 @@ fun QuickEntrySheet(
         ocrDate = pending.suggestion.docDate.ifBlank { todayDate }
         ocrTotalDigits = pending.suggestion.totalMinor?.toString() ?: ""
         ocrConfirmed = false
+    }
+
+    LaunchedEffect(state.pendingVoiceDraft) {
+        val v = state.pendingVoiceDraft ?: return@LaunchedEffect
+        kind = if (v.isIncome) FfiQuickEntryKind.INCOME else FfiQuickEntryKind.EXPENSE
+        if (v.amountMinor > 0L) amountDigits = v.amountMinor.toString()
+        if (wallets.any { it.code == v.walletCode }) walletCode = v.walletCode
+        if (v.isIncome && incomeCategories.any { it.code == v.categoryCode }) categoryCode = v.categoryCode
+        else if (!v.isIncome && expenseCategories.any { it.code == v.categoryCode }) categoryCode = v.categoryCode
+        note = v.note
+        bucketOverride = v.bucketType
+        onClearVoiceDraft()
     }
 
     val hasUnsavedChanges = amountDigits.isNotBlank() || note.isNotBlank() || useSplit || ocrConfirmed
@@ -322,16 +339,49 @@ fun QuickEntrySheet(
                     }
                 }
 
-                CurrencyAmountField(
-                    digitsValue = amountDigits,
-                    onDigitsChange = {
-                        amountDigits = it
-                        localError = null
-                        onClearError()
-                    },
-                    label = "Nominal",
-                    imeAction = ImeAction.Next,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CurrencyAmountField(
+                        digitsValue = amountDigits,
+                        onDigitsChange = {
+                            amountDigits = it
+                            localError = null
+                            onClearError()
+                        },
+                        label = "Nominal",
+                        imeAction = ImeAction.Next,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = onVoiceEntry,
+                        modifier = Modifier.size(AppSpacing.minTouchTarget),
+                    ) {
+                        Icon(Icons.Outlined.Mic, contentDescription = "Catat lewat suara")
+                    }
+                }
+
+                val enteredMinor = parseRupiahDigits(amountDigits) ?: 0L
+                val isWants = bucketOverride == FfiBucketType.WANTS || categoryCode == "6140"
+                if (kind == FfiQuickEntryKind.EXPENSE && isWants && enteredMinor >= 100_000L && state.prefs.showOpportunityCostNudges) {
+                    val fv10 = opportunityCostFv(enteredMinor)
+                    if (fv10 > enteredMinor) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = "Biaya peluang: diinvestasikan 7%/thn selama 10 thn ≈ ${formatIdrMinor(fv10)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                            )
+                        }
+                    }
+                }
 
                 Text(
                     text = if (kind == FfiQuickEntryKind.INCOME) "Masuk ke Dompet" else "Dompet Sumber",

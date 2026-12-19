@@ -5,18 +5,27 @@ import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
+import id.financeplus.mobile.bridge.uniffi.FfiCashflowForecast90d
 import id.financeplus.mobile.bridge.uniffi.FfiCategoryBucketMap
+import id.financeplus.mobile.bridge.uniffi.FfiDebtAccount
+import id.financeplus.mobile.bridge.uniffi.FfiDebtStrategyComparison
 import id.financeplus.mobile.bridge.uniffi.FfiDuplicateMatch
+import id.financeplus.mobile.bridge.uniffi.FfiEnvelopeConfig
 import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
 import id.financeplus.mobile.bridge.uniffi.FfiExtractedReceipt
 import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
+import id.financeplus.mobile.bridge.uniffi.FfiInvestmentHolding
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
 import id.financeplus.mobile.bridge.uniffi.FfiMerchantCorrectionRule
+import id.financeplus.mobile.bridge.uniffi.FfiMonteCarloResult
 import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
 import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
+import id.financeplus.mobile.bridge.uniffi.FfiParetoAnalysis
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.bridge.uniffi.FfiPersonalAnalytics
 import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
+import id.financeplus.mobile.bridge.uniffi.FfiRebalanceReport
+import id.financeplus.mobile.bridge.uniffi.FfiVoiceExpenseDraft
 import id.financeplus.mobile.bridge.uniffi.FfiReceiptImpactPreview
 import id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem
 import id.financeplus.mobile.bridge.uniffi.FfiReceiptRecord
@@ -96,6 +105,15 @@ data class FinanceUiState(
     val activeReceiptReview: ActiveReceiptReview? = null,
     val isExtractingReceipt: Boolean = false,
     val cloudByokConfigured: Boolean = false,
+    val paretoAnalysis: FfiParetoAnalysis? = null,
+    val envelopeConfigs: List<FfiEnvelopeConfig> = emptyList(),
+    val debts: List<FfiDebtAccount> = emptyList(),
+    val debtComparison: FfiDebtStrategyComparison? = null,
+    val holdings: List<FfiInvestmentHolding> = emptyList(),
+    val rebalanceReport: FfiRebalanceReport? = null,
+    val cashflowForecast90d: FfiCashflowForecast90d? = null,
+    val monteCarlo: FfiMonteCarloResult? = null,
+    val pendingVoiceDraft: FfiVoiceExpenseDraft? = null,
     val reportPeriodKind: FfiPeriodKind = FfiPeriodKind.MONTHLY,
     val reportAnchorDate: String = "",
     val reportCustomEndDate: String = "",

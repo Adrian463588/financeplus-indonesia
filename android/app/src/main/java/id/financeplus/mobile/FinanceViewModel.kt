@@ -16,6 +16,7 @@ import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
 import id.financeplus.mobile.bridge.uniffi.FfiReceiptQueueItem
 import id.financeplus.mobile.bridge.uniffi.FfiReceiptSource
+import id.financeplus.mobile.bridge.uniffi.FfiRolloverPolicy
 import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
 import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
@@ -330,10 +331,10 @@ class FinanceViewModel(
         val wsId = _uiState.value.workspace?.id ?: return
         viewModelScope.launch {
             runAction {
-                val bytes = repo.exportPersonalSyncV3Fplus(wsId, passphrase, today)
+                val bytes = repo.exportPersonalSyncV4(wsId, passphrase, today)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v3")
+                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v4")
                 }
                 _uiState.update { it.copy(statusBanner = "Paket sinkron pribadi .fplus v3 tersimpan") }
             }
@@ -1067,6 +1068,94 @@ class FinanceViewModel(
         viewModelScope.launch { prefsRepo.setHideBalances(next) }
     }
 
+    fun setShowOpportunityCostNudges(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setShowOpportunityCostNudges(enabled) }
+    }
+
+    fun opportunityCostFv(principalMinor: Long): Long =
+        repo.opportunityCostFv(principalMinor, 700L, 10u)
+
+    fun applyVoiceTranscript(transcript: String) {
+        repo.parseVoice(transcript)
+            .onSuccess { draft ->
+                _uiState.update { it.copy(pendingVoiceDraft = draft, statusBanner = "Suara terbaca — periksa sebelum menyimpan") }
+            }
+            .onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Suara belum dapat dipahami") }
+            }
+    }
+
+    fun clearVoiceDraft() {
+        _uiState.update { it.copy(pendingVoiceDraft = null) }
+    }
+
+    fun saveEnvelopeConfig(categoryCode: String, policy: FfiRolloverPolicy, locked: Boolean, reserveMinor: Long) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.upsertEnvelopeConfig(wsId, categoryCode, policy, locked, reserveMinor)
+                loadWorkspaceData(wsId)
+            }
+        }
+    }
+
+    fun saveDebt(name: String, isReceivable: Boolean, principalMinor: Long, annualRateBps: Long, minPayMinor: Long, dueDay: UInt) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.upsertDebt(wsId, null, name, isReceivable, principalMinor, annualRateBps, minPayMinor, dueDay)
+                loadWorkspaceData(wsId)
+                _uiState.update { it.copy(statusBanner = "Data utang/piutang disimpan") }
+            }
+        }
+    }
+
+    fun deleteDebt(id: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.deleteDebt(wsId, id)
+                loadWorkspaceData(wsId)
+            }
+        }
+    }
+
+    fun saveHolding(assetClass: String, label: String, valueMinor: Long, targetWeightBps: Long, goldWeightMg: Long) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.upsertHolding(wsId, null, assetClass, label, valueMinor, targetWeightBps, goldWeightMg)
+                loadWorkspaceData(wsId)
+                _uiState.update { it.copy(statusBanner = "Aset investasi disimpan") }
+            }
+        }
+    }
+
+    fun deleteHolding(id: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.deleteHolding(wsId, id)
+                loadWorkspaceData(wsId)
+            }
+        }
+    }
+
+    fun exportQifToUri(context: Context, uri: Uri) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val qif = repo.exportQif(wsId)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(qif.toByteArray(Charsets.UTF_8)) }
+                }
+                _uiState.update { it.copy(statusBanner = "Ekspor QIF selesai") }
+            }
+        }
+    }
+
+    var onWidgetRefresh: ((safeText: String, statusText: String, needsPct: Int, wantsPct: Int, efText: String) -> Unit)? = null
+
     private suspend fun loadWorkspaceData(workspaceId: String) {
         runCatching {
             val ws = repo.openExisting(workspaceId)
@@ -1096,6 +1185,30 @@ class FinanceViewModel(
                 val receipts = runCatching { repo.listReceipts(workspaceId) }.getOrDefault(emptyList())
                 val rules = runCatching { repo.listMerchantRules(workspaceId) }.getOrDefault(emptyList())
                 val insights = runCatching { repo.computeAndSaveAiInsights(workspaceId, today) }.getOrDefault(emptyList())
+                val startMonth = YearMonth.now().atDay(1).toString()
+                val endMonth = YearMonth.now().atEndOfMonth().toString()
+                val pareto = runCatching { repo.getParetoAnalysis(workspaceId, startMonth, endMonth) }.getOrNull()
+                val envelopes = runCatching { repo.listEnvelopeConfigs(workspaceId) }.getOrDefault(emptyList())
+                val debts = runCatching { repo.listDebts(workspaceId) }.getOrDefault(emptyList())
+                val debtCmp = runCatching { repo.compareDebtPayoff(workspaceId, 500_000L) }.getOrNull()
+                val holdings = runCatching { repo.listHoldings(workspaceId) }.getOrDefault(emptyList())
+                val reb = runCatching { repo.computeRebalancing(workspaceId, 1_000_000L) }.getOrNull()
+                val fc90 = runCatching { repo.getCashflowForecast90d(workspaceId, today, 1_000_000L) }.getOrNull()
+                val initWealth = holdings.sumOf { it.valueMinor } + analytics.emergencyFund.currentMinor
+                val mc = runCatching {
+                    repo.monteCarlo(
+                        seed = 20261219u,
+                        initialMinor = initWealth.coerceAtLeast(0L),
+                        monthlyIncomeMinor = analytics.summary.netIncomeMinor.coerceAtLeast(0L),
+                        monthlyExpenseMeanMinor = analytics.summary.livingCostMinor.coerceAtLeast(0L),
+                        monthlyExpenseStdMinor = (analytics.summary.livingCostMinor / 8L).coerceAtLeast(200_000L),
+                        annualReturnBps = 700L,
+                        annualReturnVolBps = 500L,
+                        months = 12u,
+                        goalMinor = analytics.emergencyFund.targetMinor.coerceAtLeast(10_000_000L),
+                        runs = 1000u,
+                    )
+                }.getOrNull()
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -1115,9 +1228,23 @@ class FinanceViewModel(
                         receipts = receipts,
                         merchantRules = rules,
                         aiInsights = insights,
+                        paretoAnalysis = pareto,
+                        envelopeConfigs = envelopes,
+                        debts = debts,
+                        debtComparison = debtCmp,
+                        holdings = holdings,
+                        rebalanceReport = reb,
+                        cashflowForecast90d = fc90,
+                        monteCarlo = mc,
                         report = report,
                     )
                 }
+                val sum = analytics.summary
+                val needsPct = if (sum.needsBudgetMinor > 0L) ((sum.needsSpentMinor * 100L) / sum.needsBudgetMinor).toInt() else 0
+                val wantsPct = if (sum.wantsBudgetMinor > 0L) ((sum.wantsSpentMinor * 100L) / sum.wantsBudgetMinor).toInt() else 0
+                val cov = analytics.emergencyFund.monthsCoveredTenths?.let { "${it / 10},${it % 10}" } ?: "0,0"
+                val safeStr = id.financeplus.mobile.core.designsystem.formatIdrMinor(sum.dailySafeToSpendMinor)
+                onWidgetRefresh?.invoke(safeStr, "Sisa harian aman", needsPct, wantsPct, "Dana Darurat: $cov bln")
             } else {
                 val branches = repo.listBranches(workspaceId)
                 val captures = repo.listBusinessCaptures(workspaceId)
