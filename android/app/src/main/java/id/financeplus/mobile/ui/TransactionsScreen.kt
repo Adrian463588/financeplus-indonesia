@@ -33,13 +33,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
+import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.AppTopBar
+import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
+import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 
 @Composable
@@ -50,6 +54,7 @@ fun TransactionsScreen(
     onOpenQuickEntry: () -> Unit,
 ) {
     val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
+    val semantic = LocalFinanceSemanticColors.current
     var selectedJournal by remember { mutableStateOf<FfiJournalEntry?>(null) }
     var reverseTarget by remember { mutableStateOf<FfiJournalEntry?>(null) }
     var reverseReason by rememberSaveable { mutableStateOf("") }
@@ -112,14 +117,43 @@ fun TransactionsScreen(
                     bottom = AppSpacing.listEnd,
                 ),
             ) {
+                val dailyAllowance = state.personalAnalytics?.summary?.dailyBaselineAllowanceMinor ?: 0L
                 grouped.forEach { (date, itemsForDate) ->
+                    val dayExpense = itemsForDate.sumOf { entry ->
+                        val isWealthTransfer = entry.lines.any { it.accountCode == "1150" || it.accountCode == "1160" }
+                        if (isWealthTransfer) 0L
+                        else {
+                            val dir = journalMoneyDirection(entry.lines.map { accounts[it.accountCode]?.kind to (it.debitMinor > 0L) })
+                            if (dir == JournalMoneyDirection.EXPENSE) entry.totalMinor else 0L
+                        }
+                    }
                     item(key = "header-$date") {
-                        Text(
-                            text = formatIndonesianDate(date),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = AppSpacing.md, bottom = AppSpacing.xs),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = AppSpacing.md, bottom = AppSpacing.xs),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = formatIndonesianDate(date),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (dayExpense > 0L && !state.prefs.hideBalances) {
+                                val deltaText = if (dailyAllowance > 0L) {
+                                    val diff = dayExpense - dailyAllowance
+                                    if (diff > 0L) " (+${formatIdrMinor(diff)})" else " (-${formatIdrMinor(-diff)})"
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = "-${formatIdrMinor(dayExpense)}$deltaText",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = if (dailyAllowance > 0L && dayExpense > dailyAllowance) semantic.expense else semantic.income,
+                                )
+                            }
+                        }
                     }
                     items(itemsForDate, key = { it.id }) { journal ->
                         JournalListRow(

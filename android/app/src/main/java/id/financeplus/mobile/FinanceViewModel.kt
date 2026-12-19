@@ -7,9 +7,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
 import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
+import id.financeplus.mobile.bridge.uniffi.FfiAllocationBucket
+import id.financeplus.mobile.bridge.uniffi.FfiBucketInput
+import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
+import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
 import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.core.bridge.FinanceRepository
@@ -110,7 +114,7 @@ class FinanceViewModel(
                 if (mode == FfiWorkspaceMode.PERSONAL && initialWalletName.isNotBlank() && initialBalanceMinor > 0) {
                     repo.createWallet(
                         workspaceId = wsId,
-                        code = "1130",
+                        code = "1105",
                         name = initialWalletName.trim(),
                         kind = FfiAccountKind.ASSET,
                         subtype = FfiAccountSubtype.BANK,
@@ -179,6 +183,7 @@ class FinanceViewModel(
         totalMinor: Long,
         evidenceId: String?,
         idempotencyKey: String? = null,
+        bucketOverride: FfiBucketType? = null,
         onSuccess: () -> Unit = {},
     ) {
         val current = _uiState.value
@@ -186,7 +191,7 @@ class FinanceViewModel(
         if (current.isBusy) return
         viewModelScope.launch {
             runAction {
-                repo.postQuickEntry(
+                val created = repo.postQuickEntry(
                     workspaceId = wsId,
                     kind = kind,
                     localDate = localDate.ifBlank { today },
@@ -199,9 +204,151 @@ class FinanceViewModel(
                     evidenceId = evidenceId,
                     sourceEventId = idempotencyKey ?: "mob-${UUID.randomUUID()}",
                 )
+                if (bucketOverride != null) {
+                    repo.setJournalBucketOverride(wsId, created.id, bucketOverride)
+                }
                 loadWorkspaceData(wsId)
                 _uiState.update { it.copy(pendingOcr = null, statusBanner = "Transaksi tersimpan ke buku besar") }
                 onSuccess()
+            }
+        }
+    }
+
+    fun previewSalarySplit(
+        totalIncomeMinor: Long,
+        preset: FfiSalaryPreset,
+        customBuckets: List<FfiBucketInput>,
+        cascadeEfToInvestment: Boolean,
+    ): List<FfiAllocationBucket> =
+        repo.previewSplit(totalIncomeMinor, preset, customBuckets, cascadeEfToInvestment)
+
+    fun saveSalaryPlan(
+        netIncomeMinor: Long,
+        sideIncomeMinor: Long,
+        preset: FfiSalaryPreset,
+        customBuckets: List<FfiBucketInput>,
+        paydayDay: UInt,
+        efMultiplierMonths: UInt,
+        autoCascadeEf: Boolean,
+        onSuccess: () -> Unit = {},
+    ) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.saveSalaryPlan(
+                    workspaceId = wsId,
+                    netIncomeMinor = netIncomeMinor,
+                    sideIncomeMinor = sideIncomeMinor,
+                    preset = preset,
+                    customBuckets = customBuckets,
+                    paydayDay = paydayDay,
+                    efMultiplierMonths = efMultiplierMonths,
+                    autoCascadeEf = autoCascadeEf,
+                )
+                loadWorkspaceData(wsId)
+                _uiState.update { it.copy(statusBanner = "Rencana alokasi gaji disimpan") }
+                onSuccess()
+            }
+        }
+    }
+
+    fun setCategoryBucket(accountCode: String, bucketType: FfiBucketType) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.setCategoryBucket(wsId, accountCode, bucketType)
+                loadWorkspaceData(wsId)
+            }
+        }
+    }
+
+    fun executePaydaySplit(sourceWalletCode: String = "1100") {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val created = repo.executePaydaySplit(wsId, today, sourceWalletCode)
+                loadWorkspaceData(wsId)
+                _uiState.update {
+                    it.copy(
+                        statusBanner = if (created.isEmpty()) {
+                            "Split gajian siklus ini sudah dieksekusi"
+                        } else {
+                            "Split gajian dicatat (${created.size} transfer kekayaan)"
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun payRecurringBill(reminderId: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                repo.payRecurringBill(wsId, reminderId, today)
+                loadWorkspaceData(wsId)
+                _uiState.update { it.copy(statusBanner = "Tagihan dicatat sebagai lunas") }
+            }
+        }
+    }
+
+    fun exportMonthlyRecapCsvToUri(context: Context, uri: Uri) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val csv = repo.exportMonthlyRecapCsv(wsId, today, 6u)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Gagal menulis CSV rekapan")
+                }
+                _uiState.update { it.copy(statusBanner = "Rekapan bulanan CSV diekspor") }
+            }
+        }
+    }
+
+    fun exportMonthlyRecapJsonToUri(context: Context, uri: Uri) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val json = repo.exportMonthlyRecapJson(wsId, today, 6u)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Gagal menulis JSON rekapan")
+                }
+                _uiState.update { it.copy(statusBanner = "Rekapan bulanan JSON diekspor") }
+            }
+        }
+    }
+
+    fun exportPersonalSyncV2ToUri(context: Context, uri: Uri, passphrase: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val bytes = repo.exportPersonalSyncV2Fplus(wsId, passphrase, today)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: throw IllegalStateException("Gagal menulis paket sinkron .fplus v2")
+                }
+                _uiState.update { it.copy(statusBanner = "Paket sinkron pribadi .fplus v2 tersimpan") }
+            }
+        }
+    }
+
+    fun importPersonalSyncV2FromUri(context: Context, uri: Uri, passphrase: String) {
+        val wsId = _uiState.value.workspace?.id ?: return
+        viewModelScope.launch {
+            runAction {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("Gagal membaca berkas .fplus v2")
+                }
+                val summary = repo.importPersonalSyncV2Fplus(wsId, passphrase, bytes)
+                loadWorkspaceData(wsId)
+                _uiState.update {
+                    it.copy(
+                        statusBanner = "Sinkron v2: rencana=${if (summary.salaryPlanUpdated) "diperbarui" else "tetap"}, map=${summary.categoryMapsApplied}, tagihan=${summary.billsApplied}, duplikat=${summary.duplicateSkipped}, konflik=${summary.conflicts}",
+                    )
+                }
             }
         }
     }
@@ -657,6 +804,10 @@ class FinanceViewModel(
                 val budgets = repo.listBudgets(workspaceId, currentYm)
                 val goals = repo.listGoals(workspaceId)
                 val reminders = repo.listReminders(workspaceId)
+                val salaryPlan = repo.getSalaryPlan(workspaceId)
+                val categoryBuckets = repo.listCategoryBuckets(workspaceId)
+                val analytics = repo.getPersonalAnalytics(workspaceId, today)
+                val recap = repo.getMonthlyRecap(workspaceId, today, 6u)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -667,6 +818,10 @@ class FinanceViewModel(
                         budgets = budgets,
                         goals = goals,
                         reminders = reminders,
+                        salaryPlan = salaryPlan,
+                        categoryBuckets = categoryBuckets,
+                        personalAnalytics = analytics,
+                        monthlyRecap = recap,
                         evidenceList = evidence,
                         report = report,
                     )

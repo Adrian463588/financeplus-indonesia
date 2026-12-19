@@ -20,6 +20,9 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
+import id.financeplus.mobile.bridge.uniffi.FfiBurnRateStatus
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
@@ -48,9 +52,14 @@ import id.financeplus.mobile.core.designsystem.FinancialBalanceCard
 import id.financeplus.mobile.core.designsystem.FinancialSummaryCard
 import id.financeplus.mobile.core.designsystem.LocalFinanceSemanticColors
 import id.financeplus.mobile.core.designsystem.PeriodSelector
+import id.financeplus.mobile.core.designsystem.StatusPill
+import id.financeplus.mobile.core.designsystem.bpsPercentLabel
 import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.formatIndonesianDate
 import id.financeplus.mobile.core.designsystem.formatIndonesianPeriod
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 fun PersonalHomeScreen(
@@ -61,6 +70,8 @@ fun PersonalHomeScreen(
     onOpenWallets: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onOpenSalarySetup: () -> Unit = {},
+    onExecutePaydaySplit: () -> Unit = {},
 ) {
     val semantic = LocalFinanceSemanticColors.current
     val accounts = remember(state.accounts) { state.accounts.associateBy { it.code } }
@@ -176,6 +187,102 @@ fun PersonalHomeScreen(
                             icon = Icons.Outlined.ArrowUpward,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                }
+            }
+        }
+
+        state.personalAnalytics?.let { pa ->
+            item {
+                val sum = pa.summary
+                val ef = pa.emergencyFund
+                val (briBg, briFg, briText) = when (sum.burnRateStatus) {
+                    FfiBurnRateStatus.ON_TRACK -> Triple(semantic.incomeContainer, semantic.income, "Hemat")
+                    FfiBurnRateStatus.ON_PACE -> Triple(semantic.warningContainer, semantic.warning, "Sesuai ritme")
+                    FfiBurnRateStatus.OVERSPENDING -> Triple(semantic.expenseContainer, semantic.expense, "Waspada")
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (pa.plan == null) "Alokasi Gaji Belum Diatur" else "Aman Dibelanjakan Hari Ini",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (pa.plan != null) {
+                                    Text(
+                                        text = if (hidden) "Rp •••••••" else "${formatIdrMinor(sum.dailySafeToSpendMinor)}/hari",
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                    )
+                                }
+                            }
+                            if (pa.plan != null) {
+                                val briIcon = when (sum.burnRateStatus) {
+                                    FfiBurnRateStatus.ON_TRACK -> Icons.Outlined.CheckCircleOutline
+                                    FfiBurnRateStatus.ON_PACE -> Icons.Outlined.PendingActions
+                                    FfiBurnRateStatus.OVERSPENDING -> Icons.Outlined.ErrorOutline
+                                }
+                                StatusPill(
+                                    label = "$briText${sum.burnRateBps?.let { " · ${bpsPercentLabel(it)}" } ?: ""}",
+                                    icon = briIcon,
+                                    containerColor = briBg,
+                                    contentColor = briFg,
+                                )
+                            } else {
+                                TextButton(onClick = onOpenSalarySetup) { Text("Atur Gaji") }
+                            }
+                        }
+                        if (pa.plan != null && !hidden) {
+                            Text(
+                                text = "Biaya hidup ${formatIdrMinor(sum.livingCostMinor)} (Kebutuhan ${formatIdrMinor(sum.needsSpentMinor)}) · Tabungan & Investasi terpisah",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (ef.targetMinor > 0L) {
+                                val cov = ef.monthsCoveredTenths?.let { "${it / 10},${it % 10}" } ?: "0,0"
+                                val eta = when {
+                                    ef.isFunded -> "Tercapai · disarankan alihkan % ke Investasi"
+                                    ef.estimatedMonthsToFull != null -> "Est. ${ef.estimatedMonthsToFull} bln lagi"
+                                    else -> ""
+                                }
+                                Text(
+                                    text = "Dana Darurat: $cov / ${ef.multiplierMonths} bln${if (eta.isNotBlank()) " · $eta" else ""}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (ef.isFunded) semantic.income else MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                            ) {
+                                if (!pa.paydaySplitExecuted && (sum.emergencyBudgetMinor > 0L || sum.investmentBudgetMinor > 0L)) {
+                                    Button(
+                                        onClick = onExecutePaydaySplit,
+                                        modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                                    ) { Text("Eksekusi Split Gajian") }
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenSalarySetup,
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                                ) { Text("Ubah Split") }
+                            }
+                        }
                     }
                 }
             }

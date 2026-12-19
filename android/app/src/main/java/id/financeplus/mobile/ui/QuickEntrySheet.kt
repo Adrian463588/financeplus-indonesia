@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiFieldConfidence
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
 import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
@@ -90,6 +91,7 @@ fun QuickEntrySheet(
         totalMinor: Long,
         evidenceId: String?,
         idempotencyKey: String,
+        bucketOverride: FfiBucketType?,
     ) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -109,6 +111,7 @@ fun QuickEntrySheet(
     var useSplit by rememberSaveable { mutableStateOf(false) }
     var splitSecondCategory by rememberSaveable { mutableStateOf(expenseCategories.getOrNull(1)?.code ?: "6110") }
     var splitFirstDigits by rememberSaveable { mutableStateOf("") }
+    var bucketOverride by rememberSaveable { mutableStateOf<FfiBucketType?>(null) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val idempotencyKey by rememberSaveable { mutableStateOf("qe-${UUID.randomUUID()}") }
@@ -216,6 +219,7 @@ fun QuickEntrySheet(
             totalMinor,
             if (ocrConfirmed) state.pendingOcr?.evidenceId else null,
             idempotencyKey,
+            if (kind == FfiQuickEntryKind.EXPENSE) bucketOverride else null,
         )
     }
 
@@ -399,6 +403,28 @@ fun QuickEntrySheet(
                                 modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
                                 label = { Text(cat.name) },
                             )
+                        }
+                    }
+                    if (kind == FfiQuickEntryKind.EXPENSE) {
+                        Text("Pos Alokasi (opsional)", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        ) {
+                            FilterChip(
+                                selected = bucketOverride == null,
+                                onClick = { bucketOverride = null },
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                                label = { Text("Otomatis") },
+                            )
+                            listOf(FfiBucketType.NEEDS, FfiBucketType.WANTS, FfiBucketType.GIVING).forEach { bt ->
+                                FilterChip(
+                                    selected = bucketOverride == bt,
+                                    onClick = { bucketOverride = bt },
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                                    label = { Text(bucketTypeLabel(bt)) },
+                                )
+                            }
                         }
                     }
                     if (useSplit && kind == FfiQuickEntryKind.EXPENSE) {

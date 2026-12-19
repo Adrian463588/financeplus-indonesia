@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,8 +40,11 @@ import androidx.compose.ui.unit.dp
 import id.financeplus.mobile.FinanceUiState
 import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
+import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
+import id.financeplus.mobile.core.designsystem.StatusPill
+import id.financeplus.mobile.core.designsystem.formatIdrMinor
 import id.financeplus.mobile.core.designsystem.AppEmptyState
 import id.financeplus.mobile.core.designsystem.AppSpacing
 import id.financeplus.mobile.core.designsystem.AppTopBar
@@ -76,6 +82,8 @@ fun BudgetAndGoalsScreen(
         dueDate: String,
         cadenceDays: Long,
     ) -> Unit,
+    onOpenSalarySetup: () -> Unit = {},
+    onPayBill: (reminderId: String) -> Unit = {},
 ) {
     val semantic = LocalFinanceSemanticColors.current
     var showBudgetDialog by remember { mutableStateOf(false) }
@@ -101,6 +109,44 @@ fun BudgetAndGoalsScreen(
                 title = "Anggaran & Target",
                 subtitle = "Kontrol batas pengeluaran bulanan",
             )
+        }
+
+        item {
+            val plan = state.salaryPlan
+            val ef = state.personalAnalytics?.emergencyFund
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (plan == null) "Rencana Gaji & Dana Darurat" else "Split ${salaryPresetLabel(plan.preset)}",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = if (plan == null) {
+                                "Atur gaji bersih, siklus gajian, dan target Dana Darurat."
+                            } else {
+                                "Gajian tgl ${plan.paydayDay} · Target ${ef?.multiplierMonths ?: plan.efMultiplierMonths} bln · ${visibleIdr(plan.totalIncomeMinor, state.prefs.hideBalances)}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = onOpenSalarySetup,
+                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    ) { Text(if (plan == null) "Atur" else "Ubah") }
+                }
+            }
         }
 
         item {
@@ -265,23 +311,54 @@ fun BudgetAndGoalsScreen(
                 )
             }
         }
+        val billViews = state.personalAnalytics?.recurringBills.orEmpty()
         items(state.reminders, key = { it.id }) { rem ->
-            Row(
+            val billView = billViews.firstOrNull { it.reminderId == rem.id }
+            val (badgeBg, badgeFg, badgeTxt) = when (billView?.status) {
+                FfiBillStatus.PAID -> Triple(semantic.incomeContainer, semantic.income, "Lunas")
+                FfiBillStatus.OVERDUE -> Triple(semantic.expenseContainer, semantic.expense, "Terlambat")
+                else -> Triple(semantic.warningContainer, semantic.warning, "Akan datang")
+            }
+            val badgeIcon = when (billView?.status) {
+                FfiBillStatus.PAID -> Icons.Outlined.CheckCircleOutline
+                FfiBillStatus.OVERDUE -> Icons.Outlined.ErrorOutline
+                else -> Icons.Outlined.PendingActions
+            }
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(rem.title, style = MaterialTheme.typography.bodyLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(rem.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Jatuh tempo ${formatIndonesianDate(rem.nextDueDate)} (tiap ${rem.cadenceDays} hari)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        "Jatuh tempo ${formatIndonesianDate(rem.nextDueDate)} (tiap ${rem.cadenceDays} hari)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        visibleIdr(rem.amountMinor, state.prefs.hideBalances),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                     )
                 }
-                Text(
-                    visibleIdr(rem.amountMinor, state.prefs.hideBalances),
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusPill(label = badgeTxt, icon = badgeIcon, containerColor = badgeBg, contentColor = badgeFg)
+                    if (billView?.status != FfiBillStatus.PAID) {
+                        TextButton(
+                            onClick = { onPayBill(rem.id) },
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        ) { Text("Catat Bayar") }
+                    }
+                }
             }
         }
     }

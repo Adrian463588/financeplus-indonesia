@@ -3,22 +3,32 @@ package id.financeplus.mobile.core.bridge
 import id.financeplus.mobile.bridge.uniffi.FfiAccount
 import id.financeplus.mobile.bridge.uniffi.FfiAccountKind
 import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
+import id.financeplus.mobile.bridge.uniffi.FfiAllocationBucket
 import id.financeplus.mobile.bridge.uniffi.FfiBranchInfo
+import id.financeplus.mobile.bridge.uniffi.FfiBucketInput
+import id.financeplus.mobile.bridge.uniffi.FfiBucketType
 import id.financeplus.mobile.bridge.uniffi.FfiBudgetItem
 import id.financeplus.mobile.bridge.uniffi.FfiBusinessCapture
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureKind
 import id.financeplus.mobile.bridge.uniffi.FfiCaptureState
+import id.financeplus.mobile.bridge.uniffi.FfiCategoryBucketMap
 import id.financeplus.mobile.bridge.uniffi.FfiEvidenceRecord
 import id.financeplus.mobile.bridge.uniffi.FfiFinancialReport
 import id.financeplus.mobile.bridge.uniffi.FfiImportSummary
 import id.financeplus.mobile.bridge.uniffi.FfiJournalEntry
+import id.financeplus.mobile.bridge.uniffi.FfiMonthlyRecap
 import id.financeplus.mobile.bridge.uniffi.FfiOcrSuggestion
 import id.financeplus.mobile.bridge.uniffi.FfiPeriodKind
+import id.financeplus.mobile.bridge.uniffi.FfiPersonalAnalytics
+import id.financeplus.mobile.bridge.uniffi.FfiPersonalSyncSummary
 import id.financeplus.mobile.bridge.uniffi.FfiPosCashCount
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryKind
 import id.financeplus.mobile.bridge.uniffi.FfiQuickEntryRequest
+import id.financeplus.mobile.bridge.uniffi.FfiRecurringBillView
 import id.financeplus.mobile.bridge.uniffi.FfiRecurringReminder
 import id.financeplus.mobile.bridge.uniffi.FfiReportingSnapshot
+import id.financeplus.mobile.bridge.uniffi.FfiSalaryPlan
+import id.financeplus.mobile.bridge.uniffi.FfiSalaryPreset
 import id.financeplus.mobile.bridge.uniffi.FfiSavingsGoal
 import id.financeplus.mobile.bridge.uniffi.FfiSplitAllocation
 import id.financeplus.mobile.bridge.uniffi.FfiStockOpnameItem
@@ -26,6 +36,7 @@ import id.financeplus.mobile.bridge.uniffi.FfiWorkspace
 import id.financeplus.mobile.bridge.uniffi.FfiWorkspaceMode
 import id.financeplus.mobile.bridge.uniffi.FinanceEngine
 import id.financeplus.mobile.bridge.uniffi.parseOcrTextPreview
+import id.financeplus.mobile.bridge.uniffi.previewSalarySplit
 import id.financeplus.mobile.bridge.uniffi.restoreEncryptedBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -402,6 +413,139 @@ class FinanceRepository(
         }
         File(dataDir, "workspaces/$workspaceId").deleteRecursively()
         bumpRevision()
+    }
+
+    fun previewSplit(
+        totalIncomeMinor: Long,
+        preset: FfiSalaryPreset,
+        customBuckets: List<FfiBucketInput>,
+        cascadeEfToInvestment: Boolean,
+    ): List<FfiAllocationBucket> =
+        previewSalarySplit(totalIncomeMinor, preset, customBuckets, cascadeEfToInvestment)
+
+    suspend fun saveSalaryPlan(
+        workspaceId: String,
+        netIncomeMinor: Long,
+        sideIncomeMinor: Long,
+        preset: FfiSalaryPreset,
+        customBuckets: List<FfiBucketInput>,
+        paydayDay: UInt,
+        efMultiplierMonths: UInt,
+        autoCascadeEf: Boolean,
+    ): FfiSalaryPlan = withIo {
+        val saved = getOrOpenEngine(workspaceId).saveSalaryPlan(
+            netIncomeMinor = netIncomeMinor,
+            sideIncomeMinor = sideIncomeMinor,
+            preset = preset,
+            customBuckets = customBuckets,
+            paydayDay = paydayDay,
+            efMultiplierMonths = efMultiplierMonths,
+            autoCascadeEf = autoCascadeEf,
+        )
+        bumpRevision()
+        saved
+    }
+
+    suspend fun getSalaryPlan(workspaceId: String): FfiSalaryPlan? = withIo {
+        getOrOpenEngine(workspaceId).getSalaryPlan()
+    }
+
+    suspend fun setCategoryBucket(
+        workspaceId: String,
+        accountCode: String,
+        bucketType: FfiBucketType,
+    ) = withIo {
+        getOrOpenEngine(workspaceId).setCategoryBucket(accountCode, bucketType)
+        bumpRevision()
+    }
+
+    suspend fun listCategoryBuckets(workspaceId: String): List<FfiCategoryBucketMap> = withIo {
+        getOrOpenEngine(workspaceId).listCategoryBuckets()
+    }
+
+    suspend fun setJournalBucketOverride(
+        workspaceId: String,
+        journalId: String,
+        bucketType: FfiBucketType,
+    ) = withIo {
+        getOrOpenEngine(workspaceId).setJournalBucketOverride(journalId, bucketType)
+        bumpRevision()
+    }
+
+    suspend fun executePaydaySplit(
+        workspaceId: String,
+        localDate: String,
+        sourceWalletCode: String,
+    ): List<FfiJournalEntry> = withIo {
+        val entries = getOrOpenEngine(workspaceId).executePaydaySplit(localDate, sourceWalletCode)
+        bumpRevision()
+        entries
+    }
+
+    suspend fun listRecurringBills(
+        workspaceId: String,
+        anchorDate: String,
+    ): List<FfiRecurringBillView> = withIo {
+        getOrOpenEngine(workspaceId).listRecurringBills(anchorDate)
+    }
+
+    suspend fun payRecurringBill(
+        workspaceId: String,
+        reminderId: String,
+        paidDate: String,
+    ): FfiJournalEntry = withIo {
+        val j = getOrOpenEngine(workspaceId).payRecurringBill(reminderId, paidDate)
+        bumpRevision()
+        j
+    }
+
+    suspend fun getPersonalAnalytics(
+        workspaceId: String,
+        anchorDate: String,
+    ): FfiPersonalAnalytics = withIo {
+        getOrOpenEngine(workspaceId).getPersonalAnalytics(anchorDate)
+    }
+
+    suspend fun getMonthlyRecap(
+        workspaceId: String,
+        anchorDate: String,
+        trendMonths: UInt = 6u,
+    ): FfiMonthlyRecap = withIo {
+        getOrOpenEngine(workspaceId).getMonthlyRecap(anchorDate, trendMonths)
+    }
+
+    suspend fun exportMonthlyRecapCsv(
+        workspaceId: String,
+        anchorDate: String,
+        trendMonths: UInt = 6u,
+    ): String = withIo {
+        getOrOpenEngine(workspaceId).exportMonthlyRecapCsv(anchorDate, trendMonths)
+    }
+
+    suspend fun exportMonthlyRecapJson(
+        workspaceId: String,
+        anchorDate: String,
+        trendMonths: UInt = 6u,
+    ): String = withIo {
+        getOrOpenEngine(workspaceId).exportMonthlyRecapJson(anchorDate, trendMonths)
+    }
+
+    suspend fun exportPersonalSyncV2Fplus(
+        workspaceId: String,
+        passphrase: String,
+        anchorDate: String,
+    ): ByteArray = withIo {
+        getOrOpenEngine(workspaceId).exportPersonalSyncV2Fplus(passphrase, anchorDate)
+    }
+
+    suspend fun importPersonalSyncV2Fplus(
+        workspaceId: String,
+        passphrase: String,
+        packageBytes: ByteArray,
+    ): FfiPersonalSyncSummary = withIo {
+        val summary = getOrOpenEngine(workspaceId).importPersonalSyncV2Fplus(passphrase, packageBytes)
+        bumpRevision()
+        summary
     }
 
     private fun getOrOpenEngine(workspaceId: String): FinanceEngine {
