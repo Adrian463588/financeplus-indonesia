@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
@@ -38,17 +39,26 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,9 +71,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -100,17 +112,44 @@ fun CurrencyAmountField(
     supportingText: String? = null,
     enabled: Boolean = true,
 ) {
-    val transformation = remember { RupiahVisualTransformation() }
+    val cleanExternal = sanitizeRupiahDigits(digitsValue)
+    var fieldValue by remember {
+        val init = formatGroupedAmountInput(cleanExternal, cleanExternal.length)
+        mutableStateOf(
+            TextFieldValue(
+                text = init.groupedText,
+                selection = TextRange(init.cursor),
+            ),
+        )
+    }
+
+    LaunchedEffect(cleanExternal) {
+        val currentRaw = sanitizeRupiahDigits(fieldValue.text)
+        if (currentRaw != cleanExternal) {
+            val synced = formatGroupedAmountInput(cleanExternal, cleanExternal.length)
+            fieldValue = TextFieldValue(
+                text = synced.groupedText,
+                selection = TextRange(synced.cursor),
+            )
+        }
+    }
+
     OutlinedTextField(
-        value = digitsValue,
-        onValueChange = { raw ->
-            val filtered = raw.filter(Char::isDigit).take(15)
-            onDigitsChange(filtered)
+        value = fieldValue,
+        onValueChange = { incoming ->
+            val formatted = formatGroupedAmountInput(incoming.text, incoming.selection.end)
+            fieldValue = TextFieldValue(
+                text = formatted.groupedText,
+                selection = TextRange(formatted.cursor),
+                composition = null,
+            )
+            if (formatted.rawDigits != cleanExternal) {
+                onDigitsChange(formatted.rawDigits)
+            }
         },
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         prefix = { Text("Rp ", style = MaterialTheme.typography.bodyLarge) },
-        visualTransformation = transformation,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Number,
             imeAction = imeAction,
@@ -127,6 +166,90 @@ fun CurrencyAmountField(
         shape = MaterialTheme.shapes.small,
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> FinanceDropdownField(
+    label: String,
+    selectedValue: T,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    optionSubtitles: Map<T, String> = emptyMap(),
+    enabled: Boolean = true,
+    supportingText: String? = null,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { it.first == selectedValue }?.second.orEmpty()
+    val hasOptions = options.isNotEmpty() && enabled
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && hasOptions,
+        onExpandedChange = { if (hasOptions) expanded = it },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            enabled = hasOptions,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && hasOptions) },
+            supportingText = supportingText?.let { msg -> { Text(msg) } },
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppSpacing.minTouchTarget)
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && hasOptions,
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            options.forEach { (value, optionLabel) ->
+                val isSelected = value == selectedValue
+                val subtitle = optionSubtitles[value]
+                DropdownMenuItem(
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = optionLabel,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                    onClick = {
+                        onSelect(value)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable

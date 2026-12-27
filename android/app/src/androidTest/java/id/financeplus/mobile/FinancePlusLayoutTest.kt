@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,8 +34,11 @@ import id.financeplus.mobile.core.designsystem.ThemeMode
 import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.core.platform.UserPreferences
 import id.financeplus.mobile.ui.BudgetAndGoalsScreen
+import id.financeplus.mobile.ui.QuickEntrySheet
 import id.financeplus.mobile.ui.ReportsScreen
 import id.financeplus.mobile.ui.SettingsScreen
+import id.financeplus.mobile.bridge.uniffi.FfiAccount
+import id.financeplus.mobile.bridge.uniffi.FfiAccountSubtype
 import id.financeplus.mobile.bridge.uniffi.FfiBillStatus
 import id.financeplus.mobile.bridge.uniffi.FfiBucketPacingItem
 import id.financeplus.mobile.bridge.uniffi.FfiBucketType
@@ -279,5 +284,58 @@ class FinancePlusLayoutTest {
         composeRule.onNodeWithText("Peringatan kemungkinan duplikat").assertIsDisplayed()
         composeRule.onNodeWithText("Beras 5kg", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Es Krim Magnum", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun quickEntryDropdownsAmountFormattingInlineValidationAndDiscardDialogWork() {
+        val accounts = listOf(
+            FfiAccount("a1", "w1", "1100", "Rekening Bank", FfiAccountKind.ASSET, FfiAccountSubtype.BANK, true, 5_000_000),
+            FfiAccount("a2", "w1", "1110", "Dompet Tunai", FfiAccountKind.ASSET, FfiAccountSubtype.CASH, true, 500_000),
+            FfiAccount("c1", "w1", "6100", "Makan & Minum", FfiAccountKind.EXPENSE, FfiAccountSubtype.GENERAL, true, 0),
+            FfiAccount("c2", "w1", "6110", "Transportasi", FfiAccountKind.EXPENSE, FfiAccountSubtype.GENERAL, true, 0),
+            FfiAccount("r1", "w1", "4100", "Gaji", FfiAccountKind.REVENUE, FfiAccountSubtype.GENERAL, true, 0),
+        )
+        var dismissed = false
+        composeRule.setContent {
+            FinancePlusTheme(themeMode = ThemeMode.LIGHT) {
+                QuickEntrySheet(
+                    state = FinanceUiState(accounts = accounts),
+                    onDismiss = { dismissed = true },
+                    onClearError = {},
+                    onPickPhoto = {},
+                    onCaptureCamera = {},
+                    onConfirmOcrEvidence = { _, _, _, _, _ -> },
+                    onSubmit = { _, _, _, _, _, _, _, _, _, _, _ -> },
+                )
+            }
+        }
+
+        // Amount input crossing dot separator threshold + formatted paste
+        val nominalNode = composeRule.onNodeWithText("Nominal")
+        nominalNode.performTextInput("1000")
+        composeRule.onNode(hasText("1.000", substring = true) and hasSetTextAction()).assertExists()
+        nominalNode.performTextClearance()
+        nominalNode.performTextInput("Rp 1.250.000")
+        composeRule.onNode(hasText("1.250.000", substring = true) and hasSetTextAction()).assertExists()
+
+        // Dropdown selections replace chip grids cleanly
+        composeRule.onNodeWithText("Dompet Sumber").performClick()
+        composeRule.onNodeWithText("Dompet Tunai").performClick()
+        composeRule.onNodeWithText("Kategori").performClick()
+        composeRule.onNodeWithText("Transportasi").performClick()
+
+        // Empty note -> inline error directly under Keterangan (no unclickable modal)
+        composeRule.onNodeWithText("Simpan Transaksi").performClick()
+        composeRule.onNodeWithText("Keterangan transaksi wajib diisi.").assertIsDisplayed()
+        composeRule.onNode(hasText("1.250.000", substring = true) and hasSetTextAction()).assertExists()
+
+        // Discard dialog opens cleanly and buttons remain clickable
+        composeRule.onNodeWithText("Batal").performClick()
+        composeRule.onNodeWithText("Batalkan perubahan?").assertIsDisplayed()
+        composeRule.onNodeWithText("Lanjut Isi").performClick()
+        composeRule.onNodeWithText("Batalkan perubahan?").assertDoesNotExist()
+        composeRule.onNodeWithText("Batal").performClick()
+        composeRule.onNodeWithText("Buang").performClick()
+        org.junit.Assert.assertTrue(dismissed)
     }
 }

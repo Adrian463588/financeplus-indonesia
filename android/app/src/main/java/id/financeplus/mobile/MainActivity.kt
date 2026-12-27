@@ -453,7 +453,7 @@ private fun FinancePlusAppRoot(
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     val isBusiness = state.workspace.mode == FfiWorkspaceMode.BUSINESS
-    val showNav = !showWallets && !showSettings
+    val showNav = !showWallets && !showSettings && !showQuickEntry
 
     LaunchedEffect(pendingWidgetAction, isBusiness) {
         val action = pendingWidgetAction ?: return@LaunchedEffect
@@ -540,10 +540,10 @@ private fun FinancePlusAppRoot(
         },
     ) {
         Scaffold(
-            contentWindowInsets = if (showNav) {
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-            } else {
-                WindowInsets.safeDrawing
+            contentWindowInsets = when {
+                showQuickEntry -> WindowInsets(0, 0, 0, 0)
+                showNav -> WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                else -> WindowInsets.safeDrawing
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             containerColor = MaterialTheme.colorScheme.background,
@@ -563,6 +563,35 @@ private fun FinancePlusAppRoot(
                 }
 
                 when {
+                    showQuickEntry -> QuickEntrySheet(
+                        state = state,
+                        onDismiss = { showQuickEntry = false },
+                        onClearError = viewModel::clearError,
+                        onPickPhoto = {
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        onCaptureCamera = { triggerOcrCapture() },
+                        onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
+                        onVoiceEntry = launchVoice,
+                        onClearVoiceDraft = viewModel::clearVoiceDraft,
+                        opportunityCostFv = viewModel::opportunityCostFv,
+                        onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey, bucketOverride ->
+                            viewModel.postQuickEntry(
+                                kind = kind,
+                                localDate = date,
+                                note = note,
+                                walletCode = wallet,
+                                targetWalletCode = target,
+                                categoryCode = cat,
+                                splits = splits,
+                                totalMinor = total,
+                                evidenceId = evId,
+                                idempotencyKey = idempotencyKey,
+                                bucketOverride = bucketOverride,
+                                onSuccess = { showQuickEntry = false },
+                            )
+                        },
+                    )
                     showSettings -> SettingsScreen(
                         state = state,
                         onBack = { showSettings = false },
@@ -692,38 +721,6 @@ private fun FinancePlusAppRoot(
                 }
             }
         }
-    }
-
-    if (showQuickEntry) {
-        QuickEntrySheet(
-            state = state,
-            onDismiss = { showQuickEntry = false },
-            onClearError = viewModel::clearError,
-            onPickPhoto = {
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onCaptureCamera = { triggerOcrCapture() },
-            onConfirmOcrEvidence = viewModel::confirmEvidenceReview,
-            onVoiceEntry = launchVoice,
-            onClearVoiceDraft = viewModel::clearVoiceDraft,
-            opportunityCostFv = viewModel::opportunityCostFv,
-            onSubmit = { kind, date, note, wallet, target, cat, splits, total, evId, idempotencyKey, bucketOverride ->
-                viewModel.postQuickEntry(
-                    kind = kind,
-                    localDate = date,
-                    note = note,
-                    walletCode = wallet,
-                    targetWalletCode = target,
-                    categoryCode = cat,
-                    splits = splits,
-                    totalMinor = total,
-                    evidenceId = evId,
-                    idempotencyKey = idempotencyKey,
-                    bucketOverride = bucketOverride,
-                    onSuccess = { showQuickEntry = false },
-                )
-            },
-        )
     }
 
     if (showWealthLab) {
