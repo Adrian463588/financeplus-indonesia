@@ -61,4 +61,26 @@ class FormattersTest {
         assertEquals(0, empty.originalToTransformed(0))
         assertEquals(0, empty.transformedToOriginal(0))
     }
+
+    @Test
+    fun formatGroupedAmountInput_handlesEdgeCasesAndCursorSafely() {
+        // Empty input
+        assertEquals(GroupedAmountState("", "", 0), formatGroupedAmountInput("", 0))
+        // Dot insertion threshold 3 -> 4 digits
+        assertEquals(GroupedAmountState("1000", "1.000", 5), formatGroupedAmountInput("1000", 4))
+        // Cursor inserted in middle before dot
+        assertEquals(GroupedAmountState("12345", "12.345", 2), formatGroupedAmountInput("1.2345", 3))
+        // Paste with Rp prefix and punctuation
+        assertEquals(GroupedAmountState("1500000", "1.500.000", 9), formatGroupedAmountInput("Rp 1.500.000", 12))
+        // Non-ASCII digits and letters stripped safely (Arabic-Indic U+0660 ignored)
+        assertEquals(GroupedAmountState("50", "50", 2), formatGroupedAmountInput("abc5\u06600", 6))
+        // Max 15 digits capped cleanly with safe cursor
+        val capped = formatGroupedAmountInput("1234567890123456789", 19)
+        assertEquals("123456789012345", capped.rawDigits)
+        assertEquals("123.456.789.012.345", capped.groupedText)
+        assertEquals(capped.groupedText.length, capped.cursor)
+        // Out-of-bounds selectionEnd safely clamped
+        assertEquals(GroupedAmountState("50000", "50.000", 0), formatGroupedAmountInput("50000", -5))
+        assertEquals(GroupedAmountState("50000", "50.000", 6), formatGroupedAmountInput("50000", 99))
+    }
 }

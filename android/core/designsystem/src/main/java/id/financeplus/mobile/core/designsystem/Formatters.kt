@@ -21,15 +21,66 @@ private fun formatIdrDigits(signedDigits: String): String {
     return prefix + groupThousandsDigits(signedDigits.removePrefix("-"))
 }
 
+fun sanitizeRupiahDigits(input: String, maxDigits: Int = 15): String {
+    if (input.isEmpty() || maxDigits <= 0) return ""
+    val sb = StringBuilder(input.length.coerceAtMost(maxDigits))
+    for (ch in input) {
+        if (ch in '0'..'9') {
+            sb.append(ch)
+            if (sb.length >= maxDigits) break
+        }
+    }
+    return sb.toString()
+}
+
+data class GroupedAmountState(
+    val rawDigits: String,
+    val groupedText: String,
+    val cursor: Int,
+)
+
+/**
+ * Formats ASCII digits with dot separators and keeps the cursor aligned by digit count
+ * without relying on VisualTransformation OffsetMapping inside soft keyboards.
+ */
+fun formatGroupedAmountInput(
+    text: String,
+    selectionEnd: Int,
+    maxDigits: Int = 15,
+): GroupedAmountState {
+    val safeEnd = selectionEnd.coerceIn(0, text.length)
+    var digitsBeforeCursor = 0
+    for (i in 0 until safeEnd) {
+        if (text[i] in '0'..'9') digitsBeforeCursor++
+    }
+    val raw = sanitizeRupiahDigits(text, maxDigits)
+    if (raw.isEmpty()) {
+        return GroupedAmountState(rawDigits = "", groupedText = "", cursor = 0)
+    }
+    val grouped = groupThousandsDigits(raw)
+    val targetDigits = digitsBeforeCursor.coerceIn(0, raw.length)
+    var cursor = 0
+    var seenDigits = 0
+    while (cursor < grouped.length && seenDigits < targetDigits) {
+        if (grouped[cursor] in '0'..'9') seenDigits++
+        cursor++
+    }
+    return GroupedAmountState(
+        rawDigits = raw,
+        groupedText = grouped,
+        cursor = cursor.coerceIn(0, grouped.length),
+    )
+}
+
 fun formatRupiahDigits(rawDigits: String): String {
-    val clean = rawDigits.filter(Char::isDigit)
+    val clean = sanitizeRupiahDigits(rawDigits, maxDigits = Int.MAX_VALUE)
     if (clean.isEmpty()) return ""
     val normalized = clean.trimStart('0').ifEmpty { "0" }
     return groupThousandsDigits(normalized)
 }
 
 fun parseRupiahDigits(input: String): Long? {
-    val clean = input.filter(Char::isDigit)
+    val clean = sanitizeRupiahDigits(input, maxDigits = 18)
     if (clean.isEmpty()) return null
     return clean.toLongOrNull()
 }

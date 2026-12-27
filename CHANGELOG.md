@@ -2,6 +2,25 @@
 
 All notable changes to **Finance Plus Indonesia** are documented in this file.
 
+## [1.1.0] — 2026-12-27
+
+### Added
+- **Android SAF Persistent Auto-Save Vault (`versionCode 9`, `versionName "1.1.0"`):**
+  - Automatic debounced (`500 ms`) atomic mirroring of all workspaces' SQLite ledgers, encrypted receipt evidence blobs, device signing identity, and app preferences to a user-selected Storage Access Framework folder (`ACTION_OPEN_DOCUMENT_TREE` + `takePersistableUriPermission`).
+  - Uses existing Rust `FPBAK1` encrypted backup/restore (`rusqlite::backup`, `PRAGMA integrity_check(1)`, and `AndroidKeyStore` master-key re-wrapping) so backups remain recoverable after app **crash** or **uninstall/reinstall**.
+  - Supports 1-tap automatic recovery (`financeplus-vault.key` generated via `SecureRandom`) or optional custom passphrase (`>= 6` chars, wrapped in `AndroidKeyStore` via `KeystoreManager`).
+  - Pure-Kotlin JSON manifest (`SafVaultManifest.kt`), SHA-256 verification before restore, stale backup pruning, lifecycle flush on `MainActivity.onStop()`, **Folder Penyimpanan Otomatis (SAF)** UI in `SettingsScreen`, and **Pulihkan dari Folder SAF** in `OnboardingScreen`.
+  - Added `SafVaultManifestTest` (4 unit tests) and `FinancePlusLayoutTest` SAF tests at `fontScale = 2.0f`.
+
+### Fixed
+- **Quick Entry Manual Recording Crash & UX Redesign (`3be014a`):**
+  - Hardened `CurrencyAmountField` using internal `TextFieldValue` + `composition = null` with `sanitizeRupiahDigits` / `formatGroupedAmountInput` (eliminates `VisualTransformation` `OffsetMapping` crash while typing/pasting Rupiah amounts).
+  - Replaced `QuickEntrySheet` `ModalBottomSheet` (conflicting `imePadding()` / `BackHandler` / `AlertDialog`) with a full-screen `Scaffold` form and reusable Material 3 `FinanceDropdownField` dropdowns.
+  - Replaced blocking empty-note error modal with inline `isError` + `supportingText` + focus/scroll recovery.
+
+### Changed
+- Rebuilt desktop release (`financeplus.exe`), NSIS installer (`Setup-x64.exe`), portable bundle (`Windows-x64.zip`), refreshed all 6 desktop screenshots (`v1.1.0`), and built Android `v1.1.0` Release & Debug APKs.
+
 ## [1.0.0] — 2026-12-19
 
 ### Changed

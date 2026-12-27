@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.0-1B5E43?style=flat-square" alt="Versi v1.0.0" />
+  <img src="https://img.shields.io/badge/version-v1.1.0-1B5E43?style=flat-square" alt="Versi v1.1.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Android%208%2B-166534?style=flat-square" alt="Platform Windows dan Android" />
   <img src="https://img.shields.io/badge/architecture-Offline--First%20%C2%B7%20Rust%20%2B%20Compose-475569?style=flat-square" alt="Offline-First Rust dan Compose" />
 </p>
@@ -29,17 +29,17 @@
 
 ## Unduh dan Pasang
 
-Rilis terbaru **`v1.0.0`** menghadirkan redesign UI/UX menyeluruh yang tenang dan mudah dipindai, kepatuhan kontras **WCAG 2.2 AA** (`#1B5E43` / `#166534` / `#64748B` / `#475569`), perbaikan grafik **Tren 6 Bulan** (`Jul–Des`) & **Pareto 80/20** (batang bernomor `1–5` + legenda vertikal), perbaikan overlap **Kebijakan Amplop**, konsolidasi ekspor ke satu sheet **`Ekspor Laporan & Cadangan`**, serta penghapusan jargon teknis di seluruh layar Android.
+Rilis terbaru **`v1.1.0`** menghadirkan **Folder Penyimpanan Otomatis (SAF)** agar seluruh data ruang kerja, lampiran terenkripsi, dan preferensi aman saat *crash* maupun *uninstall/reinstall*, perombakan formulir **Catat Transaksi** layar penuh berbasis dropdown Material 3 (tahan *crash* saat input nominal & validasi inline bebas modal macet), serta pembaruan paket rilis **Windows x64** (`v1.1.0`) dan **Android** (`versionCode 9`).
 
-Pilih berkas sesuai perangkat Anda dari halaman [Rilis v1.0.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v1.0.0) atau unduh langsung melalui tautan berikut:
+Pilih berkas sesuai perangkat Anda dari halaman [Rilis v1.1.0](https://github.com/Adrian463588/financeplus-indonesia/releases/tag/v1.1.0) atau unduh langsung melalui tautan berikut:
 
 | Perangkat | Berkas Unduhan | Ukuran | Cara Menggunakan |
 |---|---|---|---|
-| **Windows 10/11 (64-bit)**<br />*NSIS Installer `.exe`* | [FinancePlus-Indonesia-1.0.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Indonesia-1.0.0-Setup-x64.exe) | `15.5 MiB` | **Disarankan.** Jalankan `.exe` installer NSIS, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
-| **Windows 10/11 (64-bit)**<br />*Bundel Portabel `.zip` (`financeplus.exe`)* | [FinancePlus-Indonesia-1.0.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Indonesia-1.0.0-Windows-x64.zip) | `17.3 MiB` | Ekstrak seluruh folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa instalasi (sudah termasuk model OCR & templat). |
-| **Android 8.0+ (Release)**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-1.0.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Mobile-1.0.0-Android.apk) | `47.5 MiB` | **Disarankan untuk penggunaan harian.** Unduh, izinkan instalasi dari sumber tepercaya, lalu pasang **FinancePlus Mobile**. |
-| **Android 8.0+ (Debug)**<br />*(`arm64-v8a` / `x86_64`, QA/Uji)* | [FinancePlus-Mobile-1.0.0-Android-Debug.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/FinancePlus-Mobile-1.0.0-Android-Debug.apk) | `54.4 MiB` | Build **Debug** khusus pengujian/ADB langsung (dilengkapi debug symbol untuk inspeksi Logcat & UIAutomator). |
-| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.0.0/SHA256SUMS.txt) | — | Pastikan integritas unduhan lewat `certutil -hashfile <berkas> SHA256` (Windows) atau `sha256sum -c SHA256SUMS.txt`. |
+| **Windows 10/11 (64-bit)**<br />*NSIS Installer `.exe`* | [FinancePlus-Indonesia-1.1.0-Setup-x64.exe](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.1.0/FinancePlus-Indonesia-1.1.0-Setup-x64.exe) | `15.5 MiB` | **Disarankan.** Jalankan `.exe` installer NSIS, lalu buka pintasan **Mode Contoh** dari Start Menu untuk langsung mencoba data latihan. |
+| **Windows 10/11 (64-bit)**<br />*Bundel Portabel `.zip` (`financeplus.exe`)* | [FinancePlus-Indonesia-1.1.0-Windows-x64.zip](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.1.0/FinancePlus-Indonesia-1.1.0-Windows-x64.zip) | `17.3 MiB` | Ekstrak seluruh folder `.zip`, lalu jalankan `financeplus.exe` langsung tanpa instalasi (sudah termasuk model OCR & templat). |
+| **Android 8.0+ (Release)**<br />*(`arm64-v8a` / `x86_64`)* | [FinancePlus-Mobile-1.1.0-Android.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.1.0/FinancePlus-Mobile-1.1.0-Android.apk) | `47.5 MiB` | **Disarankan untuk penggunaan harian.** Unduh, izinkan instalasi dari sumber tepercaya, lalu pasang **FinancePlus Mobile**. |
+| **Android 8.0+ (Debug)**<br />*(`arm64-v8a` / `x86_64`, QA/Uji)* | [FinancePlus-Mobile-1.1.0-Android-Debug.apk](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.1.0/FinancePlus-Mobile-1.1.0-Android-Debug.apk) | `54.5 MiB` | Build **Debug** khusus pengujian/ADB langsung (dilengkapi debug symbol untuk inspeksi Logcat & UIAutomator). |
+| **Verifikasi SHA-256** | [SHA256SUMS.txt](https://github.com/Adrian463588/financeplus-indonesia/releases/download/v1.1.0/SHA256SUMS.txt) | — | Pastikan integritas unduhan lewat `certutil -hashfile <berkas> SHA256` (Windows) atau `sha256sum -c SHA256SUMS.txt`. |
 
 > [!NOTE]
 > Berkas `.exe` dan `.apk` memakai penandatanganan lokal untuk pratinjau rilis terbuka, bukan sertifikat komersial berbayar. Saat Windows SmartScreen atau Android Play Protect meminta konfirmasi pertama kali, pilih jalankan/pasang bila checksum cocok dengan `SHA256SUMS.txt` atau bangun langsung dari kode sumber di repo ini.
@@ -49,6 +49,8 @@ Pilih berkas sesuai perangkat Anda dari halaman [Rilis v1.0.0](https://github.co
 ## Fitur Utama
 
 - **Pembukuan Berpasangan Offline-First:** Transfer antar-dompet, tabungan **Dana Darurat**, maupun **Investasi** tidak pernah menggandakan biaya hidup bulanan.
+- **Penyimpanan Otomatis Folder SAF (Android `v1.1.0`):** Cerminkan seluruh ruang kerja SQLite, lampiran struk terenkripsi, kunci perangkat, dan preferensi ke folder SAF pilihan pengguna secara otomatis & atomik (tahan *crash* dan dapat dipulihkan langsung setelah *uninstall/reinstall* lewat 1 ketuk atau sandi kustom).
+- **Formulir Catat Transaksi Dropdown (`v1.1.0`):** Formulir layar penuh dengan dropdown Material 3, format nominal Rupiah tahan *crash*, tombol **Simpan Transaksi** *sticky*, dan validasi inline bebas modal macet.
 - **Alokasi Gaji Hamilton & Dana Darurat:** Preset `80/20`, `50/30/20`, `50/20/20/10`, `70/20/10`, dan `Kustom` dengan pembulatan *largest remainder* tepat 0 selisih.
 - **AI Scan Struk Indonesia (Offline-First):** Mendukung Gojek, JakLingko, MRT Jakarta, GoFood, ShopeeFood, Dining PB1, dan Hypermart (split `Kebutuhan` vs `Keinginan` otomatis), deteksi duplikat, penyamaran PII, serta BYOK Keystore opsional.
 - **Lab Kekayaan (`v1.0.0`):** Diringkas menjadi 2 tab fokus (**Analisis 80/20** dengan batang bernomor `1–5` + legenda vertikal & simulasi hemat 15%, serta **Aset & Utang** untuk portofolio emas/investasi, kebijakan amplop `Reset | Carry+ | Carry± | Sweep`, dan daftar utang dengan komparator Avalanche vs Snowball otomatis saat utang aktif `≥ 2`). Proyeksi 90 hari & Monte Carlo tetap tersedia di `finance-core` dan Web Studio.
@@ -69,13 +71,13 @@ Pilih berkas sesuai perangkat Anda dari halaman [Rilis v1.0.0](https://github.co
    - Jika memakai Windows dan Android bersamaan, gunakan kontainer terenkripsi **`.fplus` v4** (kompatibel mundur `v1–v3`) di menu **Pengaturan / Laporan / Sinkron** untuk memindahkan catatan cabang, alokasi gaji, metadata struk, amplop, utang, hingga aset investasi via kabel, flashdisk, atau Bluetooth.
 
 <details>
-<summary>Checklist kode checksum SHA-256 rilis v1.0.0</summary>
+<summary>Checklist kode checksum SHA-256 rilis v1.1.0</summary>
 
 ```text
-07d9dc29ca95423bc988ce3b773653eb8e930ee623b02872e7ae3ac22b690032  FinancePlus-Indonesia-1.0.0-Setup-x64.exe
-36e71024c20fe2f1fd3db6ff346bc35f46c26706ead45ec5b9cbd8997511ae3d  FinancePlus-Indonesia-1.0.0-Windows-x64.zip
-fee348256fa55106e8d37e9499016490318821f40e9d349531b2aa747a5e9c8a  FinancePlus-Mobile-1.0.0-Android.apk
-ec97110e0a6ca1061769a9813364bded436c869a488555ff9d5492089d6edae0  FinancePlus-Mobile-1.0.0-Android-Debug.apk
+c8e478bc0a9685838a2aaf62847d5e4534bd5191783639e0f45bb2a64af4a86f  FinancePlus-Indonesia-1.1.0-Setup-x64.exe
+e13f7abbfa1dc8f6dba29c06ba27a868a6d228b8103a10130ef7eeaf4e51c7f6  FinancePlus-Indonesia-1.1.0-Windows-x64.zip
+11dddcb77bafbdaa56545829108b0a0b11d37be92ad38d5daaa038c99172d329  FinancePlus-Mobile-1.1.0-Android.apk
+4d703e7420621a8141480f06a6b71601a3096ada4c8125e86ca7457de0ffae59  FinancePlus-Mobile-1.1.0-Android-Debug.apk
 ```
 
 </details>
@@ -120,7 +122,7 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
     <td width="25%" align="center">
       <strong>1. Mulai Mencatat</strong><br />
       <img src="docs/screenshots/mobile/01_onboarding.png" alt="Layar awal pilih mode Pribadi atau Perusahaan" width="220" /><br />
-      <sub>Pilih mode Pribadi atau Perusahaan, isi saldo awal, atau pulihkan file cadangan <code>.fplusbak</code>.</sub>
+      <sub>Pilih mode Pribadi atau Perusahaan, isi saldo awal, atau pulihkan data dari file <code>.fplusbak</code> / <strong>Folder SAF</strong>.</sub>
     </td>
     <td width="25%" align="center">
       <strong>2. Beranda Pribadi</strong><br />
@@ -130,7 +132,7 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
     <td width="25%" align="center">
       <strong>3. Catat &amp; Scan Struk</strong><br />
       <img src="docs/screenshots/mobile/03_personal_quick_entry.png" alt="Formulir catat transaksi cepat dan scan struk" width="220" /><br />
-      <sub>Catat keluar/masuk/transfer, bagi kategori (split), atau baca nominal otomatis lewat Scan Struk / Galeri OCR.</sub>
+      <sub>Formulir layar penuh dengan dropdown Material 3, format nominal Rupiah aman, validasi inline, dan Scan Struk / OCR.</sub>
     </td>
     <td width="25%" align="center">
       <strong>4. Daftar Catatan</strong><br />
@@ -157,7 +159,7 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
     <td width="25%" align="center">
       <strong>12. Pengaturan &amp; Backup</strong><br />
       <img src="docs/screenshots/mobile/12_pengaturan.png" alt="Pengaturan tampilan, biometrik, kelola ruang kerja, dan cadangan" width="220" /><br />
-      <sub>Atur palet warna, tema, kunci biometrik, kelola ruang kerja tersimpan, serta cadangan terenkripsi <code>.fplusbak</code>.</sub>
+      <sub>Atur palet warna, tema, kunci biometrik, kelola ruang kerja, <strong>Folder Penyimpanan Otomatis (SAF)</strong>, serta cadangan <code>.fplusbak</code>.</sub>
     </td>
   </tr>
   <tr>
@@ -177,9 +179,9 @@ Panduan lengkap penggunaan sehari-hari juga tersedia di [Panduan Pengguna Mobile
       <sub>Tren 6 bulan (<code>Jul–Des</code>), <strong>Ringkasan 80/20</strong>, akses <strong>Lab Kekayaan</strong>, dan satu tombol <strong>Ekspor Laporan &amp; Cadangan</strong>.</sub>
     </td>
     <td width="25%" align="center">
-      <strong>16. AI &amp; Privasi (v1.0.0)</strong><br />
+      <strong>16. AI, SAF &amp; Privasi (v1.1.0)</strong><br />
       <img src="docs/screenshots/mobile/16_ai_settings_privacy.png" alt="Pengaturan AI offline-only, penyamaran PII, retensi struk, dan cadangan terenkripsi" width="220" /><br />
-      <sub>Segmented <em>Offline Saja | Hybrid Opt-In</em>, penyamaran PII, retensi foto 30/90/365 hari, dan tombol cadangan kontras WCAG 2.2 AA.</sub>
+      <sub>Segmented <em>Offline Saja | Hybrid Opt-In</em>, penyamaran PII, retensi foto 30/90/365 hari, <strong>auto-save SAF</strong>, dan cadangan terenkripsi kontras WCAG 2.2 AA.</sub>
     </td>
   </tr>
   <tr>
@@ -288,7 +290,7 @@ cargo test --workspace --locked
 cargo build --release --locked
 
 # 2. Paket Installer .exe (NSIS) & ZIP Portabel (memerlukan NSIS & model OCR di output/models/)
-./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 1.0.0
+./scripts/package.ps1 -MakeNsis output/tools/nsis/nsis-3.10/makensis.exe -Version 1.1.0
 
 # 3. Binding Rust -> Kotlin NDK & Aplikasi Android (Release + Debug APK)
 ./scripts/build-android-rust.ps1
@@ -300,7 +302,7 @@ Set-Location android
 
 - [Arsitektur Sistem](ARCHITECTURE.md) &middot; [Aturan Bisnis & Akuntansi](BUSINESS_RULES.md) &middot; [Model Data SQLite](DATA_MODEL.md)
 - [Model Ancaman & Kriptografi](SECURITY.md) &middot; [Panduan Desain UI](DESIGN.md) &middot; [Panduan Mobile](docs/MOBILE_USER_GUIDE.md)
-- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v1.0.0](specs/RELEASE-v1.0.0.md) &middot; [v0.6.0](specs/RELEASE-v0.6.0.md) &middot; [v0.5.0](specs/RELEASE-v0.5.0.md)
+- [Peta Jalan](ROADMAP.md) &middot; [Laporan Verifikasi](specs/VERIFICATION.md) &middot; [Catatan Rilis v1.1.0](specs/RELEASE-v1.1.0.md) &middot; [v1.0.0](specs/RELEASE-v1.0.0.md) &middot; [v0.6.0](specs/RELEASE-v0.6.0.md) &middot; [v0.5.0](specs/RELEASE-v0.5.0.md)
 - [Audit 18 Referensi Clean-Room](docs/REFERENCE_ANALYSIS_LEDGER.md) &middot; [Protokol Pertukaran v1–v4](docs/EXCHANGE_PROTOCOL.md) &middot; [Golden Math Vectors](docs/golden-math-vectors.json) &middot; [Changelog](CHANGELOG.md)
 
 </details>
