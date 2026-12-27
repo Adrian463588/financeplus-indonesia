@@ -88,6 +88,12 @@ class FinanceRepository(
     private val _revision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = _revision.asStateFlow()
 
+    private val _mutationEvent = MutableStateFlow<Pair<Long, String?>>(0L to null)
+    val mutationEvent: StateFlow<Pair<Long, String?>> = _mutationEvent.asStateFlow()
+
+    fun hasWorkspaceDb(workspaceId: String): Boolean =
+        workspaceId.isNotBlank() && File(dataDir, "workspaces/$workspaceId/ledger.sqlite").isFile
+
     suspend fun openAndEnsureWorkspace(
         workspaceId: String,
         name: String,
@@ -98,7 +104,7 @@ class FinanceRepository(
     ): FfiWorkspace = withIo {
         val engine = getOrOpenEngine(workspaceId)
         val ws = engine.createWorkspace(name, mode, currency, timezone, entityId)
-        bumpRevision()
+        bumpRevision(workspaceId)
         ws
     }
 
@@ -128,7 +134,7 @@ class FinanceRepository(
             openingBalanceMinor = openingMinor,
             openingDate = openingDate,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         acc
     }
 
@@ -159,7 +165,7 @@ class FinanceRepository(
                 sourceEventId = sourceEventId,
             ),
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         entry
     }
 
@@ -170,7 +176,7 @@ class FinanceRepository(
         reason: String,
     ): FfiJournalEntry = withIo {
         val entry = getOrOpenEngine(workspaceId).reverseJournal(journalId, reversalDate, reason)
-        bumpRevision()
+        bumpRevision(workspaceId)
         entry
     }
 
@@ -188,7 +194,7 @@ class FinanceRepository(
         ocrRawText: String,
     ): FfiEvidenceRecord = withIo {
         val rec = getOrOpenEngine(workspaceId).storeEvidence(mime, bytes, ocrRawText)
-        bumpRevision()
+        bumpRevision(workspaceId)
         rec
     }
 
@@ -207,7 +213,7 @@ class FinanceRepository(
             docDate,
             totalMinor,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         rec
     }
 
@@ -222,7 +228,7 @@ class FinanceRepository(
         limitMinor: Long,
     ) = withIo {
         getOrOpenEngine(workspaceId).upsertBudget(categoryCode, monthYm, limitMinor)
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     suspend fun listBudgets(workspaceId: String, monthYm: String): List<FfiBudgetItem> = withIo {
@@ -238,7 +244,7 @@ class FinanceRepository(
         targetDate: String?,
     ): FfiSavingsGoal = withIo {
         val goal = getOrOpenEngine(workspaceId).upsertSavingsGoal(id, name, targetMinor, currentMinor, targetDate)
-        bumpRevision()
+        bumpRevision(workspaceId)
         goal
     }
 
@@ -265,7 +271,7 @@ class FinanceRepository(
             nextDueDate,
             cadenceDays,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         rem
     }
 
@@ -322,7 +328,7 @@ class FinanceRepository(
             state = FfiCaptureState.REVIEWED,
             evidenceId = evidenceId,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         cap
     }
 
@@ -357,7 +363,7 @@ class FinanceRepository(
             physicalCountMinor,
             note,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         pos
     }
 
@@ -384,7 +390,7 @@ class FinanceRepository(
             countedQtyMilli,
             note,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         stock
     }
 
@@ -398,7 +404,7 @@ class FinanceRepository(
 
     suspend fun exportBusinessFplus(workspaceId: String, passphrase: String): ByteArray = withIo {
         val bytes = getOrOpenEngine(workspaceId).exportBusinessFplus(passphrase)
-        bumpRevision()
+        bumpRevision(workspaceId)
         bytes
     }
 
@@ -412,7 +418,7 @@ class FinanceRepository(
         packageBytes: ByteArray,
     ): FfiImportSummary = withIo {
         val res = getOrOpenEngine(workspaceId).importFplus(passphrase, packageBytes)
-        bumpRevision()
+        bumpRevision(workspaceId)
         res
     }
 
@@ -430,7 +436,7 @@ class FinanceRepository(
             backupFile.absolutePath,
             masterKeyHex,
         )
-        bumpRevision()
+        bumpRevision(restoredWs)
         restoredWs
     }
 
@@ -441,7 +447,7 @@ class FinanceRepository(
             activeWorkspaceId = ""
         }
         File(dataDir, "workspaces/$workspaceId").deleteRecursively()
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     fun previewSplit(
@@ -471,7 +477,7 @@ class FinanceRepository(
             efMultiplierMonths = efMultiplierMonths,
             autoCascadeEf = autoCascadeEf,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         saved
     }
 
@@ -485,7 +491,7 @@ class FinanceRepository(
         bucketType: FfiBucketType,
     ) = withIo {
         getOrOpenEngine(workspaceId).setCategoryBucket(accountCode, bucketType)
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     suspend fun listCategoryBuckets(workspaceId: String): List<FfiCategoryBucketMap> = withIo {
@@ -498,7 +504,7 @@ class FinanceRepository(
         bucketType: FfiBucketType,
     ) = withIo {
         getOrOpenEngine(workspaceId).setJournalBucketOverride(journalId, bucketType)
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     suspend fun executePaydaySplit(
@@ -507,7 +513,7 @@ class FinanceRepository(
         sourceWalletCode: String,
     ): List<FfiJournalEntry> = withIo {
         val entries = getOrOpenEngine(workspaceId).executePaydaySplit(localDate, sourceWalletCode)
-        bumpRevision()
+        bumpRevision(workspaceId)
         entries
     }
 
@@ -524,7 +530,7 @@ class FinanceRepository(
         paidDate: String,
     ): FfiJournalEntry = withIo {
         val j = getOrOpenEngine(workspaceId).payRecurringBill(reminderId, paidDate)
-        bumpRevision()
+        bumpRevision(workspaceId)
         j
     }
 
@@ -581,7 +587,7 @@ class FinanceRepository(
         packageBytes: ByteArray,
     ): FfiPersonalSyncSummary = withIo {
         val summary = getOrOpenEngine(workspaceId).importPersonalSyncV2Fplus(passphrase, packageBytes)
-        bumpRevision()
+        bumpRevision(workspaceId)
         summary
     }
 
@@ -608,7 +614,7 @@ class FinanceRepository(
             source,
             fallbackDate,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         item
     }
 
@@ -618,7 +624,7 @@ class FinanceRepository(
 
     suspend fun deleteReceiptQueueItem(workspaceId: String, queueId: String): Boolean = withIo {
         val deleted = getOrOpenEngine(workspaceId).deleteReceiptQueueItem(queueId)
-        bumpRevision()
+        bumpRevision(workspaceId)
         deleted
     }
 
@@ -671,7 +677,7 @@ class FinanceRepository(
             learnRule,
             userNote,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         rec
     }
 
@@ -705,13 +711,13 @@ class FinanceRepository(
             targetCategoryCode,
             targetBucket,
         )
-        bumpRevision()
+        bumpRevision(workspaceId)
         r
     }
 
     suspend fun deleteMerchantRule(workspaceId: String, ruleId: String): Boolean = withIo {
         val ok = getOrOpenEngine(workspaceId).deleteMerchantRule(ruleId)
-        bumpRevision()
+        bumpRevision(workspaceId)
         ok
     }
 
@@ -727,7 +733,9 @@ class FinanceRepository(
         maxAgeDays: Long,
         nowEpochMs: Long,
     ): UInt = withIo {
-        getOrOpenEngine(workspaceId).enforceReceiptImageRetention(maxAgeDays, nowEpochMs)
+        val removed = getOrOpenEngine(workspaceId).enforceReceiptImageRetention(maxAgeDays, nowEpochMs)
+        if (removed > 0u) bumpRevision(workspaceId)
+        removed
     }
 
     suspend fun exportPersonalSyncV4(
@@ -758,7 +766,7 @@ class FinanceRepository(
         fixedReserveMinor: Long,
     ): FfiEnvelopeConfig = withIo {
         val cfg = getOrOpenEngine(workspaceId).upsertEnvelopeConfig(categoryCode, policy, reserveLocked, fixedReserveMinor)
-        bumpRevision()
+        bumpRevision(workspaceId)
         cfg
     }
 
@@ -777,13 +785,13 @@ class FinanceRepository(
         dueDay: UInt,
     ): FfiDebtAccount = withIo {
         val d = getOrOpenEngine(workspaceId).upsertDebt(id, name, isReceivable, principalMinor, annualRateBps, minPaymentMinor, dueDay)
-        bumpRevision()
+        bumpRevision(workspaceId)
         d
     }
 
     suspend fun deleteDebt(workspaceId: String, id: String) = withIo {
         getOrOpenEngine(workspaceId).deleteDebt(id)
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     suspend fun compareDebtPayoff(
@@ -807,13 +815,13 @@ class FinanceRepository(
         goldWeightMg: Long,
     ): FfiInvestmentHolding = withIo {
         val h = getOrOpenEngine(workspaceId).upsertHolding(id, assetClass, label, valueMinor, targetWeightBps, goldWeightMg)
-        bumpRevision()
+        bumpRevision(workspaceId)
         h
     }
 
     suspend fun deleteHolding(workspaceId: String, id: String) = withIo {
         getOrOpenEngine(workspaceId).deleteHolding(id)
-        bumpRevision()
+        bumpRevision(workspaceId)
     }
 
     suspend fun computeRebalancing(
@@ -841,7 +849,7 @@ class FinanceRepository(
 
     suspend fun importQif(workspaceId: String, content: String): UInt = withIo {
         val c = getOrOpenEngine(workspaceId).importQif(content)
-        bumpRevision()
+        bumpRevision(workspaceId)
         c
     }
 
@@ -895,7 +903,9 @@ class FinanceRepository(
         }
     }
 
-    private fun bumpRevision() {
-        _revision.value = _revision.value + 1L
+    private fun bumpRevision(workspaceId: String? = null) {
+        val next = _revision.value + 1L
+        _revision.value = next
+        _mutationEvent.value = next to workspaceId
     }
 }

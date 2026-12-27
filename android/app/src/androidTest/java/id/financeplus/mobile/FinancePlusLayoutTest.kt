@@ -34,6 +34,7 @@ import id.financeplus.mobile.core.designsystem.ThemeMode
 import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.core.platform.UserPreferences
 import id.financeplus.mobile.ui.BudgetAndGoalsScreen
+import id.financeplus.mobile.ui.OnboardingScreen
 import id.financeplus.mobile.ui.QuickEntrySheet
 import id.financeplus.mobile.ui.ReportsScreen
 import id.financeplus.mobile.ui.SettingsScreen
@@ -337,5 +338,69 @@ class FinancePlusLayoutTest {
         composeRule.onNodeWithText("Batal").performClick()
         composeRule.onNodeWithText("Buang").performClick()
         org.junit.Assert.assertTrue(dismissed)
+    }
+
+    @Test
+    fun settingsSafDisconnectedAndConnectedRenderAtLargeFontScale() {
+        var connected by mutableStateOf(false)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2.0f)) {
+                FinancePlusTheme(themeMode = ThemeMode.LIGHT) {
+                    SettingsScreen(
+                        state = FinanceUiState(
+                            prefs = UserPreferences(
+                                safFolderUri = if (connected) "content://com.android.externalstorage.documents/tree/primary%3AFinancePlus" else "",
+                                safFolderLabel = if (connected) "FinancePlusVault" else "",
+                                safAutoSyncEnabled = true,
+                                safPassphraseProtected = false,
+                                safLastSyncEpochMs = if (connected) 1_765_432_100_000L else 0L,
+                            ),
+                        ),
+                        onBack = {},
+                        onSelectPalette = {},
+                        onSelectThemeMode = {},
+                        onToggleDynamicColor = {},
+                        onToggleBiometric = {},
+                        onSwitchWorkspace = {},
+                        onNewWorkspace = {},
+                        onExportBackup = {},
+                        onRestoreBackup = {},
+                        onDeleteWorkspace = {},
+                        onConnectSafFolder = { connected = true },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Folder Penyimpanan Otomatis (SAF)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pilih Folder SAF").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pulihkan dari Folder SAF").performScrollTo().assertIsDisplayed()
+
+        composeRule.runOnIdle { connected = true }
+        composeRule.onNodeWithText("FinancePlusVault").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Simpan Sekarang").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pulihkan Folder").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun onboardingSafRestoreRendersAtLargeFontScale() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2.0f)) {
+                FinancePlusTheme(themeMode = ThemeMode.DARK) {
+                    OnboardingScreen(
+                        isBusy = false,
+                        errorMessage = null,
+                        canCancel = false,
+                        onCreateWorkspace = { _, _, _, _ -> },
+                        onRestoreBackup = {},
+                        onRestoreSafFolder = {},
+                        onCancel = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Pulihkan cadangan").assertIsDisplayed()
+        composeRule.onNodeWithText("Pulihkan dari Folder SAF").assertIsDisplayed()
     }
 }

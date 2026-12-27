@@ -83,6 +83,7 @@ import id.financeplus.mobile.core.designsystem.ErrorBanner
 import id.financeplus.mobile.core.designsystem.FinancePlusTheme
 import id.financeplus.mobile.core.designsystem.ThemeMode
 import id.financeplus.mobile.core.platform.BiometricLockHelper
+import id.financeplus.mobile.core.platform.SafVaultInspection
 import id.financeplus.mobile.ui.BudgetAndGoalsScreen
 import id.financeplus.mobile.ui.BusinessActivityScreen
 import id.financeplus.mobile.ui.BusinessCaptureSheet
@@ -109,7 +110,7 @@ import id.financeplus.mobile.ui.WalletsScreen
 class MainActivity : FragmentActivity() {
     private val viewModel: FinanceViewModel by viewModels {
         val app = application as FinancePlusApplication
-        FinanceViewModel.Factory(app.financeRepository, app.preferencesRepository)
+        FinanceViewModel.Factory(app.financeRepository, app.preferencesRepository, application.applicationContext)
     }
     private val widgetActionState = mutableStateOf<String?>(null)
 
@@ -173,6 +174,11 @@ class MainActivity : FragmentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.flushSafSyncNow()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -243,6 +249,9 @@ private fun FinancePlusAppRoot(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pendingPassphrase by remember { mutableStateOf("") }
+    var pendingSafPassphrase by remember { mutableStateOf("") }
+    var pendingRestoreSafUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingSafRestoreDialog by remember { mutableStateOf(false) }
     var pendingRestoreDialog by remember { mutableStateOf(false) }
     var showBusinessImport by rememberSaveable { mutableStateOf(false) }
     var pendingPersonalFplusDialog by remember { mutableStateOf(false) }
@@ -330,6 +339,41 @@ private fun FinancePlusAppRoot(
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.restoreBackupFromUri(context, uri, pendingPassphrase) }
+
+    val selectSafFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        val pass = pendingSafPassphrase
+        pendingSafPassphrase = ""
+        if (uri != null) {
+            viewModel.connectSafFolder(context, uri, pass)
+        }
+    }
+
+    val restoreSafFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.inspectSafFolderForRestore(context, uri) { inspection ->
+                when (inspection) {
+                    is SafVaultInspection.Valid -> {
+                        if (inspection.manifest.passphraseProtected) {
+                            pendingRestoreSafUri = uri
+                            pendingSafRestoreDialog = true
+                        } else {
+                            viewModel.restoreFromSafFolder(context, uri, null)
+                        }
+                    }
+                    SafVaultInspection.Empty -> {
+                        viewModel.reportError("Folder SAF yang dipilih belum berisi data FinancePlus.")
+                    }
+                    is SafVaultInspection.Invalid -> {
+                        viewModel.reportError(inspection.reason)
+                    }
+                }
+            }
+        }
+    }
 
     val exportQifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -426,6 +470,7 @@ private fun FinancePlusAppRoot(
             canCancel = state.workspace != null,
             onCreateWorkspace = viewModel::createWorkspace,
             onRestoreBackup = { pendingRestoreDialog = true },
+            onRestoreSafFolder = { restoreSafFolderLauncher.launch(null) },
             onCancel = viewModel::cancelOnboardingIfActive,
         )
         if (pendingRestoreDialog) {
@@ -436,6 +481,23 @@ private fun FinancePlusAppRoot(
                     pendingPassphrase = pass
                     pendingRestoreDialog = false
                     restoreBackupLauncher.launch(arrayOf("*/*"))
+                },
+            )
+        }
+        if (pendingSafRestoreDialog) {
+            PassphrasePromptDialog(
+                title = "Kata Sandi Folder SAF",
+                onDismiss = {
+                    pendingSafRestoreDialog = false
+                    pendingRestoreSafUri = null
+                },
+                onConfirm = { pass ->
+                    val uri = pendingRestoreSafUri
+                    pendingSafRestoreDialog = false
+                    pendingRestoreSafUri = null
+                    if (uri != null) {
+                        viewModel.restoreFromSafFolder(context, uri, pass)
+                    }
                 },
             )
         }
@@ -631,6 +693,14 @@ private fun FinancePlusAppRoot(
                         onClearCloudKey = { viewModel.saveCloudByokKey(context, "") },
                         onRunRetentionCleanup = viewModel::runImageRetentionCleanup,
                         onDeleteMerchantRule = viewModel::deleteMerchantRule,
+                        onConnectSafFolder = { pass ->
+                            pendingSafPassphrase = pass
+                            selectSafFolderLauncher.launch(null)
+                        },
+                        onSyncSafNow = { viewModel.syncSafNow(context) },
+                        onRestoreSafFolder = { restoreSafFolderLauncher.launch(null) },
+                        onToggleSafAutoSync = viewModel::setSafAutoSyncEnabled,
+                        onDisconnectSafFolder = { viewModel.disconnectSafFolder(context) },
                     )
                     showWallets -> WalletsScreen(
                         state = state,
@@ -884,6 +954,24 @@ private fun FinancePlusAppRoot(
                 },
             )
         }
+    }
+
+    if (pendingSafRestoreDialog) {
+        PassphrasePromptDialog(
+            title = "Kata Sandi Folder SAF",
+            onDismiss = {
+                pendingSafRestoreDialog = false
+                pendingRestoreSafUri = null
+            },
+            onConfirm = { pass ->
+                val uri = pendingRestoreSafUri
+                pendingSafRestoreDialog = false
+                pendingRestoreSafUri = null
+                if (uri != null) {
+                    viewModel.restoreFromSafFolder(context, uri, pass)
+                }
+            },
+        )
     }
 
     state.activeReceiptReview?.let { review ->

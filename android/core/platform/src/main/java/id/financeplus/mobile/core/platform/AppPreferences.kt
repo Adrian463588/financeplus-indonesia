@@ -3,6 +3,7 @@ package id.financeplus.mobile.core.platform
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import id.financeplus.mobile.core.designsystem.BrandPalette
@@ -105,6 +106,11 @@ data class UserPreferences(
     val receiptRetentionDays: Int = 90,
     val cloudEndpointUrl: String = "",
     val showOpportunityCostNudges: Boolean = true,
+    val safFolderUri: String = "",
+    val safFolderLabel: String = "",
+    val safAutoSyncEnabled: Boolean = true,
+    val safPassphraseProtected: Boolean = false,
+    val safLastSyncEpochMs: Long = 0L,
 )
 
 class AppPreferencesRepository(private val context: Context) {
@@ -123,6 +129,11 @@ class AppPreferencesRepository(private val context: Context) {
         val RETENTION_DAYS = stringPreferencesKey("receipt_retention_days")
         val CLOUD_ENDPOINT = stringPreferencesKey("cloud_endpoint_url")
         val SHOW_OPP_COST = booleanPreferencesKey("show_opportunity_cost_nudges")
+        val SAF_FOLDER_URI = stringPreferencesKey("saf_folder_uri")
+        val SAF_FOLDER_LABEL = stringPreferencesKey("saf_folder_label")
+        val SAF_AUTO_SYNC_ENABLED = booleanPreferencesKey("saf_auto_sync_enabled")
+        val SAF_PASSPHRASE_PROTECTED = booleanPreferencesKey("saf_passphrase_protected")
+        val SAF_LAST_SYNC_EPOCH_MS = longPreferencesKey("saf_last_sync_epoch_ms")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -151,6 +162,11 @@ class AppPreferencesRepository(private val context: Context) {
             receiptRetentionDays = prefs[Keys.RETENTION_DAYS]?.toIntOrNull()?.coerceIn(30, 3650) ?: 90,
             cloudEndpointUrl = prefs[Keys.CLOUD_ENDPOINT] ?: "",
             showOpportunityCostNudges = prefs[Keys.SHOW_OPP_COST] ?: true,
+            safFolderUri = prefs[Keys.SAF_FOLDER_URI] ?: "",
+            safFolderLabel = prefs[Keys.SAF_FOLDER_LABEL] ?: "",
+            safAutoSyncEnabled = prefs[Keys.SAF_AUTO_SYNC_ENABLED] ?: true,
+            safPassphraseProtected = prefs[Keys.SAF_PASSPHRASE_PROTECTED] ?: false,
+            safLastSyncEpochMs = prefs[Keys.SAF_LAST_SYNC_EPOCH_MS] ?: 0L,
         )
     }
 
@@ -229,6 +245,62 @@ class AppPreferencesRepository(private val context: Context) {
 
     suspend fun setShowOpportunityCostNudges(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_OPP_COST] = enabled }
+    }
+
+    suspend fun setSafFolder(uri: String, label: String, passphraseProtected: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SAF_FOLDER_URI] = uri
+            prefs[Keys.SAF_FOLDER_LABEL] = label
+            prefs[Keys.SAF_PASSPHRASE_PROTECTED] = passphraseProtected
+        }
+    }
+
+    suspend fun clearSafFolder() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.SAF_FOLDER_URI)
+            prefs.remove(Keys.SAF_FOLDER_LABEL)
+            prefs[Keys.SAF_PASSPHRASE_PROTECTED] = false
+            prefs[Keys.SAF_LAST_SYNC_EPOCH_MS] = 0L
+        }
+    }
+
+    suspend fun setSafAutoSyncEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SAF_AUTO_SYNC_ENABLED] = enabled }
+    }
+
+    suspend fun setSafLastSyncEpochMs(epochMs: Long) {
+        context.dataStore.edit { it[Keys.SAF_LAST_SYNC_EPOCH_MS] = epochMs }
+    }
+
+    suspend fun restoreFromSafSnapshot(
+        activeWorkspaceId: String,
+        activeWorkspaceMode: String,
+        workspaces: List<KnownWorkspace>,
+        palette: BrandPalette,
+        themeMode: ThemeMode,
+        useDynamicColor: Boolean,
+        hideBalances: Boolean,
+        aiProcessingMode: AiProcessingMode,
+        piiRedactionEnabled: Boolean,
+        receiptRetentionDays: Int,
+        cloudEndpointUrl: String,
+        showOpportunityCostNudges: Boolean,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_WS] = activeWorkspaceId
+            prefs[Keys.ACTIVE_MODE] = activeWorkspaceMode
+            prefs[Keys.WORKSPACE_META] = encodeWorkspaceDirectory(workspaces)
+            prefs[Keys.KNOWN_WS] = workspaces.joinToString(",") { it.id }
+            prefs[Keys.PALETTE] = palette.name
+            prefs[Keys.THEME_MODE] = themeMode.name
+            prefs[Keys.DYNAMIC_COLOR] = useDynamicColor
+            prefs[Keys.HIDE_BALANCES] = hideBalances
+            prefs[Keys.AI_MODE] = aiProcessingMode.name
+            prefs[Keys.PII_REDACTION] = piiRedactionEnabled
+            prefs[Keys.RETENTION_DAYS] = receiptRetentionDays.coerceIn(30, 3650).toString()
+            prefs[Keys.CLOUD_ENDPOINT] = cloudEndpointUrl.trim()
+            prefs[Keys.SHOW_OPP_COST] = showOpportunityCostNudges
+        }
     }
 
     suspend fun clearAll() {

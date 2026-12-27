@@ -126,6 +126,8 @@ data class FinanceUiState(
     val snapshot: FfiReportingSnapshot? = null,
     val searchQuery: String = "",
     val pendingOcr: OcrPendingDraft? = null,
+    val safSyncInProgress: Boolean = false,
+    val safLastError: String? = null,
     val errorMessage: String? = null,
     val statusBanner: String? = null,
 )

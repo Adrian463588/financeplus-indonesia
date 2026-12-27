@@ -1,6 +1,7 @@
 package id.financeplus.mobile
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -29,14 +30,22 @@ import id.financeplus.mobile.core.platform.KeystoreManager
 import id.financeplus.mobile.core.platform.MlKitOcrHelper
 import id.financeplus.mobile.core.platform.OptionalCloudLlmClient
 import id.financeplus.mobile.core.platform.PdfReportGenerator
+import id.financeplus.mobile.core.platform.SafVaultInspection
+import id.financeplus.mobile.core.platform.SafVaultManager
 import id.financeplus.mobile.core.platform.UserPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -46,6 +55,7 @@ import java.util.UUID
 class FinanceViewModel(
     private val repo: FinanceRepository,
     private val prefsRepo: AppPreferencesRepository,
+    private val appContext: Context? = null,
 ) : ViewModel() {
 
     private val today = LocalDate.now().toString()
@@ -62,9 +72,22 @@ class FinanceViewModel(
     @Volatile
     private var loadedWorkspaceId: String? = null
 
+    private val safSyncMutex = Mutex()
+    private val dirtyWorkspaceIds = mutableSetOf<String>()
+    private var pendingForceAllSafSync = false
+    private var safSyncJob: Job? = null
+    private var lastObservedPrefsSignature: String? = null
+
+    @Volatile
+    private var suppressNextSafAutoSync = false
+
     init {
         viewModelScope.launch {
             prefsRepo.preferences.collectLatest { prefs ->
+                val nextSignature = buildSafPrefsSignature(prefs)
+                val prefsChanged = lastObservedPrefsSignature != null && lastObservedPrefsSignature != nextSignature
+                lastObservedPrefsSignature = nextSignature
+
                 _uiState.update {
                     it.copy(
                         prefs = prefs,
@@ -87,12 +110,36 @@ class FinanceViewModel(
                     loadedWorkspaceId = prefs.activeWorkspaceId
                     loadWorkspaceData(prefs.activeWorkspaceId)
                 }
+
+                if (prefsChanged && prefs.safFolderUri.isNotBlank() && prefs.safAutoSyncEnabled && !suppressNextSafAutoSync) {
+                    scheduleSafSync(forceAll = false)
+                }
+            }
+        }
+        viewModelScope.launch {
+            repo.mutationEvent.drop(1).collect { (_, mutatedWsId) ->
+                val prefs = _uiState.value.prefs
+                if (prefs.safFolderUri.isBlank() || !prefs.safAutoSyncEnabled || suppressNextSafAutoSync) {
+                    return@collect
+                }
+                synchronized(dirtyWorkspaceIds) {
+                    if (mutatedWsId.isNullOrBlank()) {
+                        pendingForceAllSafSync = true
+                    } else {
+                        dirtyWorkspaceIds.add(mutatedWsId)
+                    }
+                }
+                scheduleSafSync(forceAll = mutatedWsId.isNullOrBlank())
             }
         }
     }
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
     }
 
     fun unlock() {
@@ -1290,13 +1337,263 @@ class FinanceViewModel(
         }
     }
 
+    fun connectSafFolder(context: Context, treeUri: Uri, passphrase: String) {
+        val trimmedPass = passphrase.trim()
+        if (trimmedPass.isNotEmpty() && trimmedPass.length < 6) {
+            _uiState.update { it.copy(errorMessage = "Kata sandi folder SAF minimal 6 karakter atau kosongkan untuk pemulihan otomatis.") }
+            return
+        }
+        viewModelScope.launch {
+            runAction {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                runCatching { context.contentResolver.takePersistableUriPermission(treeUri, flags) }
+                val protected = trimmedPass.isNotEmpty()
+                if (protected) {
+                    KeystoreManager.saveSafPassphrase(context, trimmedPass)
+                } else {
+                    KeystoreManager.clearSafPassphrase(context)
+                }
+                val label = SafVaultManager.resolveTreeDisplayName(context, treeUri)
+                suppressNextSafAutoSync = true
+                try {
+                    prefsRepo.setSafFolder(treeUri.toString(), label, protected)
+                } finally {
+                    suppressNextSafAutoSync = false
+                }
+                val updatedPrefs = _uiState.value.prefs.copy(
+                    safFolderUri = treeUri.toString(),
+                    safFolderLabel = label,
+                    safPassphraseProtected = protected,
+                )
+                _uiState.update { it.copy(safSyncInProgress = true, safLastError = null, prefs = updatedPrefs) }
+                val result = try {
+                    safSyncMutex.withLock {
+                        SafVaultManager.syncVault(
+                            context = context.applicationContext,
+                            treeUri = treeUri,
+                            repo = repo,
+                            prefs = updatedPrefs,
+                            dirtyWorkspaceIds = null,
+                            forceAll = true,
+                            passphraseOverride = trimmedPass.ifBlank { null },
+                        )
+                    }
+                } finally {
+                    _uiState.update { it.copy(safSyncInProgress = false) }
+                }
+                synchronized(dirtyWorkspaceIds) {
+                    dirtyWorkspaceIds.clear()
+                    pendingForceAllSafSync = false
+                }
+                prefsRepo.setSafLastSyncEpochMs(result.updatedAtEpochMs)
+                _uiState.update {
+                    it.copy(
+                        safLastError = null,
+                        statusBanner = "Folder SAF terhubung · ${result.syncedWorkspaces} ruang kerja tersimpan",
+                    )
+                }
+            }
+        }
+    }
+
+    fun syncSafNow(context: Context) {
+        viewModelScope.launch {
+            executeSafSync(contextOverride = context, forceAll = true, showBanner = true)
+        }
+    }
+
+    fun flushSafSyncNow() {
+        val ctx = appContext ?: return
+        val hasPending = safSyncJob?.isActive == true || synchronized(dirtyWorkspaceIds) {
+            dirtyWorkspaceIds.isNotEmpty() || pendingForceAllSafSync
+        }
+        if (!hasPending) return
+        safSyncJob?.cancel()
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                executeSafSync(contextOverride = ctx, forceAll = false, showBanner = false)
+            }
+        }
+    }
+
+    fun setSafAutoSyncEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setSafAutoSyncEnabled(enabled)
+            if (enabled && _uiState.value.prefs.safFolderUri.isNotBlank()) {
+                scheduleSafSync(forceAll = false)
+            }
+        }
+    }
+
+    fun disconnectSafFolder(context: Context) {
+        safSyncJob?.cancel()
+        synchronized(dirtyWorkspaceIds) {
+            dirtyWorkspaceIds.clear()
+            pendingForceAllSafSync = false
+        }
+        viewModelScope.launch {
+            KeystoreManager.clearSafPassphrase(context)
+            prefsRepo.clearSafFolder()
+            _uiState.update {
+                it.copy(
+                    safSyncInProgress = false,
+                    safLastError = null,
+                    statusBanner = "Sinkronisasi folder SAF diputus",
+                )
+            }
+        }
+    }
+
+    fun inspectSafFolderForRestore(
+        context: Context,
+        treeUri: Uri,
+        onResult: (SafVaultInspection) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { context.contentResolver.takePersistableUriPermission(treeUri, flags) }
+                .onFailure {
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            treeUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }
+                }
+            val result = SafVaultManager.inspectVault(context.applicationContext, treeUri)
+            onResult(result)
+        }
+    }
+
+    fun restoreFromSafFolder(context: Context, treeUri: Uri, passphrase: String?) {
+        viewModelScope.launch {
+            runAction {
+                suppressNextSafAutoSync = true
+                safSyncJob?.cancel()
+                try {
+                    val result = safSyncMutex.withLock {
+                        SafVaultManager.restoreVault(
+                            context = context.applicationContext,
+                            treeUri = treeUri,
+                            repo = repo,
+                            prefsRepo = prefsRepo,
+                            passphrase = passphrase,
+                        )
+                    }
+                    synchronized(dirtyWorkspaceIds) {
+                        dirtyWorkspaceIds.clear()
+                        pendingForceAllSafSync = false
+                    }
+                    loadedWorkspaceId = result.activeWorkspaceId
+                    loadWorkspaceData(result.activeWorkspaceId)
+                    _uiState.update {
+                        it.copy(
+                            needsOnboarding = false,
+                            safLastError = null,
+                            statusBanner = "Data dipulihkan dari folder SAF (${result.restoredWorkspaces} ruang kerja)",
+                        )
+                    }
+                } finally {
+                    suppressNextSafAutoSync = false
+                }
+            }
+        }
+    }
+
+    private fun scheduleSafSync(forceAll: Boolean) {
+        if (forceAll) {
+            synchronized(dirtyWorkspaceIds) { pendingForceAllSafSync = true }
+        }
+        safSyncJob?.cancel()
+        safSyncJob = viewModelScope.launch {
+            delay(500L)
+            executeSafSync(contextOverride = null, forceAll = false, showBanner = false)
+        }
+    }
+
+    private suspend fun executeSafSync(
+        contextOverride: Context?,
+        forceAll: Boolean,
+        showBanner: Boolean,
+    ) {
+        val ctx = contextOverride?.applicationContext ?: appContext ?: return
+        val prefs = _uiState.value.prefs
+        if (prefs.safFolderUri.isBlank()) {
+            if (showBanner) _uiState.update { it.copy(errorMessage = "Belum ada folder SAF yang terhubung.") }
+            return
+        }
+        val treeUri = runCatching { Uri.parse(prefs.safFolderUri) }.getOrNull() ?: return
+        val (dirtySnapshot, effectiveForceAll) = synchronized(dirtyWorkspaceIds) {
+            val ids = dirtyWorkspaceIds.toSet()
+            val force = forceAll || pendingForceAllSafSync
+            dirtyWorkspaceIds.clear()
+            pendingForceAllSafSync = false
+            ids to force
+        }
+        _uiState.update { it.copy(safSyncInProgress = true, safLastError = null) }
+        val result = runCatching {
+            safSyncMutex.withLock {
+                SafVaultManager.syncVault(
+                    context = ctx,
+                    treeUri = treeUri,
+                    repo = repo,
+                    prefs = _uiState.value.prefs,
+                    dirtyWorkspaceIds = if (effectiveForceAll) null else dirtySnapshot,
+                    forceAll = effectiveForceAll,
+                )
+            }
+        }
+        _uiState.update { it.copy(safSyncInProgress = false) }
+        result.onSuccess { syncRes ->
+            prefsRepo.setSafLastSyncEpochMs(syncRes.updatedAtEpochMs)
+            _uiState.update {
+                it.copy(
+                    safLastError = null,
+                    statusBanner = if (showBanner) {
+                        "Tersimpan ke folder SAF (${syncRes.syncedWorkspaces} ruang kerja)"
+                    } else {
+                        it.statusBanner
+                    },
+                )
+            }
+        }.onFailure { err ->
+            synchronized(dirtyWorkspaceIds) {
+                dirtyWorkspaceIds.addAll(dirtySnapshot)
+                if (effectiveForceAll) pendingForceAllSafSync = true
+            }
+            val msg = err.message ?: "Gagal menyimpan ke folder SAF"
+            _uiState.update {
+                it.copy(
+                    safLastError = msg,
+                    errorMessage = if (showBanner) msg else it.errorMessage,
+                )
+            }
+        }
+    }
+
+    private fun buildSafPrefsSignature(prefs: UserPreferences): String = buildString {
+        append(prefs.activeWorkspaceId).append('|')
+        append(prefs.activeWorkspaceMode).append('|')
+        append(prefs.workspaceDirectory.joinToString(",") { "${it.id}:${it.name}:${it.mode}" }).append('|')
+        append(prefs.palette.name).append('|')
+        append(prefs.themeMode.name).append('|')
+        append(prefs.useDynamicColor).append('|')
+        append(prefs.hideBalances).append('|')
+        append(prefs.aiProcessingMode.name).append('|')
+        append(prefs.piiRedactionEnabled).append('|')
+        append(prefs.receiptRetentionDays).append('|')
+        append(prefs.cloudEndpointUrl).append('|')
+        append(prefs.showOpportunityCostNudges)
+    }
+
     class Factory(
         private val repo: FinanceRepository,
         private val prefsRepo: AppPreferencesRepository,
+        private val appContext: Context? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return FinanceViewModel(repo, prefsRepo) as T
+            return FinanceViewModel(repo, prefsRepo, appContext) as T
         }
     }
 }

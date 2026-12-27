@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +54,9 @@ import id.financeplus.mobile.core.platform.AiProcessingMode
 import id.financeplus.mobile.core.platform.KnownWorkspace
 import id.financeplus.mobile.core.platform.fallbackWorkspaceName
 import id.financeplus.mobile.core.platform.workspaceModeLabel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -74,8 +78,14 @@ fun SettingsScreen(
     onClearCloudKey: () -> Unit = {},
     onRunRetentionCleanup: () -> Unit = {},
     onDeleteMerchantRule: (String) -> Unit = {},
+    onConnectSafFolder: (String) -> Unit = {},
+    onSyncSafNow: () -> Unit = {},
+    onRestoreSafFolder: () -> Unit = {},
+    onToggleSafAutoSync: (Boolean) -> Unit = {},
+    onDisconnectSafFolder: () -> Unit = {},
 ) {
     var backupPass by remember { mutableStateOf("") }
+    var safPass by remember { mutableStateOf("") }
     var endpointInput by remember(state.prefs.cloudEndpointUrl) { mutableStateOf(state.prefs.cloudEndpointUrl) }
     var byokInput by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<KnownWorkspace?>(null) }
@@ -346,6 +356,138 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        HorizontalDivider()
+        Text("Folder Penyimpanan Otomatis (SAF)", style = MaterialTheme.typography.titleMedium)
+        val safConnected = state.prefs.safFolderUri.isNotBlank()
+        val safPassError = safPass.isNotBlank() && safPass.trim().length < 6
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
+                Text(
+                    if (safConnected) state.prefs.safFolderLabel.ifBlank { "Folder SAF terhubung" } else "Belum terhubung",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                val statusText = if (safConnected) {
+                    val modeText = if (state.prefs.safPassphraseProtected) "Sandi kustom" else "Pemulihan otomatis"
+                    val timeText = if (state.prefs.safLastSyncEpochMs > 0L) {
+                        val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID"))
+                        "Terakhir disimpan ${fmt.format(Date(state.prefs.safLastSyncEpochMs))}"
+                    } else {
+                        "Menunggu sinkronisasi pertama"
+                    }
+                    "$modeText · $timeText"
+                } else {
+                    "Simpan otomatis semua perubahan ke folder pilihan agar data aman saat reinstall atau crash."
+                }
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.safSyncInProgress) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "Menyimpan ke folder SAF...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                state.safLastError?.let { safErr ->
+                    Text(
+                        safErr,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = safPass,
+            onValueChange = { safPass = it },
+            label = { Text("Sandi folder SAF (opsional)") },
+            supportingText = {
+                Text(
+                    if (safPassError) {
+                        "Minimal 6 karakter, atau kosongkan untuk pemulihan otomatis."
+                    } else {
+                        "Kosongkan untuk pemulihan 1 ketuk, atau isi sandi agar terproteksi."
+                    },
+                )
+            },
+            isError = safPassError,
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (safConnected) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Simpan otomatis setiap perubahan", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Mencerminkan semua ruang kerja dan pengaturan ke folder SAF.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = state.prefs.safAutoSyncEnabled,
+                    onCheckedChange = onToggleSafAutoSync,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Button(
+                    onClick = onSyncSafNow,
+                    enabled = !state.isBusy && !state.safSyncInProgress,
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Simpan Sekarang") }
+                OutlinedButton(
+                    onClick = onRestoreSafFolder,
+                    enabled = !state.isBusy && !state.safSyncInProgress,
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Pulihkan Folder") }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = { onConnectSafFolder(safPass.trim()) },
+                    enabled = !safPassError && !state.isBusy && !state.safSyncInProgress,
+                    modifier = Modifier.weight(1f).heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Ganti Folder") }
+                TextButton(
+                    onClick = onDisconnectSafFolder,
+                    enabled = !state.safSyncInProgress,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                ) { Text("Putuskan") }
+            }
+        } else {
+            Button(
+                onClick = { onConnectSafFolder(safPass.trim()) },
+                enabled = !safPassError && !state.isBusy && !state.safSyncInProgress,
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+            ) { Text("Pilih Folder SAF") }
+            OutlinedButton(
+                onClick = onRestoreSafFolder,
+                enabled = !state.isBusy && !state.safSyncInProgress,
+                modifier = Modifier.fillMaxWidth().heightIn(min = AppSpacing.minTouchTarget),
+            ) { Text("Pulihkan dari Folder SAF") }
         }
 
         HorizontalDivider()

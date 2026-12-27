@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.StackedLineChart
 import androidx.compose.material.icons.outlined.Wallet
@@ -68,6 +69,7 @@ fun OnboardingScreen(
     canCancel: Boolean,
     onCreateWorkspace: (name: String, mode: FfiWorkspaceMode, walletName: String, openingMinor: Long) -> Unit,
     onRestoreBackup: () -> Unit,
+    onRestoreSafFolder: () -> Unit = {},
     onCancel: () -> Unit,
 ) {
     var selectedMode by rememberSaveable { mutableStateOf(FfiWorkspaceMode.PERSONAL) }
@@ -109,10 +111,10 @@ fun OnboardingScreen(
                         onClick = ::submitCreate,
                         loading = isBusy,
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                     ) {
                         TextButton(
                             onClick = onRestoreBackup,
@@ -123,6 +125,16 @@ fun OnboardingScreen(
                             Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Pulihkan cadangan")
+                        }
+                        TextButton(
+                            onClick = onRestoreSafFolder,
+                            enabled = !isBusy,
+                            contentPadding = PaddingValues(horizontal = AppSpacing.sm),
+                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget),
+                        ) {
+                            Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pulihkan dari Folder SAF")
                         }
                         if (canCancel) {
                             TextButton(
